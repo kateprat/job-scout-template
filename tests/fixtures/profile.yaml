@@ -146,7 +146,8 @@ matching:
   tailor_min_score: 70
   years_soft: 5         # postings asking this many years of experience lose a few points
   years_hard: 7         # ... and this many lose more
-  max_days_old: 21
+  max_days_old: 21              # normal runs: ignore postings older than this
+  max_days_old_first_run: 60    # first run, or after "Forget already-sent jobs"
 
 email:
   subject_prefix: "[Job Scout]"

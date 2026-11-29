@@ -83,6 +83,12 @@ def run(args) -> None:
         mcfg["max_tailor_per_run"] = args.max_tailor
     today = dt.date.today().isoformat()
 
+    # first run (or after "Forget already-sent jobs"): look further back
+    seen = {} if args.ignore_seen else load_seen()
+    if not seen and not args.ignore_seen:
+        mcfg["max_days_old"] = mcfg.get("max_days_old_first_run", mcfg["max_days_old"])
+        log.info("first run / reset: looking back %d days", mcfg["max_days_old"])
+
     # 1. collect
     if args.jobs_file:
         jobs = [sources.Job(**{k: v for k, v in d.items() if k != "uid"}) for d in json.loads(Path(args.jobs_file).read_text())]
@@ -92,7 +98,6 @@ def run(args) -> None:
     log.info("collected %d unique postings", len(jobs))
 
     # 2. new only + keyword prefilter
-    seen = {} if args.ignore_seen else load_seen()
     new = [j for j in jobs if j.uid not in seen]
     candidates = []
     for j in new:
