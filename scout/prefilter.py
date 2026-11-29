@@ -53,8 +53,8 @@ def classify(job, profile: dict, places: Places | None = None) -> dict | None:
         if not inc_all:
             continue
         if t.get("location", "home") == "home":
-            loc_ok = (places.is_home_country(job.location) or REMOTE.search(f"{job.location} {job.description[:1500]}")
-                      or job.source.startswith("alert:"))
+            remote_hit = t.get("remote_ok", True) and REMOTE.search(f"{job.location} {job.description[:1500]}")
+            loc_ok = places.is_home_country(job.location) or remote_hit or job.source.startswith("alert:")
             if not loc_ok:
                 continue
             score += 2 if places.is_home_city(job.location) else 0

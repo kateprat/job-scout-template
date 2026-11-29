@@ -12,6 +12,10 @@ on:
       max_tailor:
         description: "Max tailored CVs this run (blank = config)"
         required: false
+      forget_sent:
+        description: "Forget already-sent jobs (they can be emailed again)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -62,6 +66,11 @@ jobs:
           if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
           if [ -n "${{ inputs.max_tailor }}" ]; then ARGS="$ARGS --max-tailor ${{ inputs.max_tailor }}"; fi
           rm -rf output
+          if [ "${{ inputs.forget_sent }}" = "true" ]; then
+            echo '{}' > data/seen.json
+            echo '{}' > data/alerts_seen.json
+            echo "Forgot all previously sent jobs."
+          fi
           python -m scout.main $ARGS
 
       - name: Keep digest + tailored CVs (30 days)

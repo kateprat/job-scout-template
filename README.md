@@ -21,6 +21,12 @@ You need a free GitHub account.
 Click **Use this template → Create a new repository**, choose **Private**, and name it, e.g. `job-scout`.
 (If you got this as a zip: create a new private repo and upload all files.)
 
+### 2 + 3, the easy way: fill in the setup form
+In your copy, go to **Issues → New issue → Set up my job search**, fill it in and submit.
+A few minutes later the scout writes your CV file and search settings and replies on the issue with a summary.
+Edit the issue to change your answers; the files update again. (Only you and collaborators can trigger this.)
+Then check `cv/master_cv.yaml` and `config/profile.yaml` once and fine-tune by hand if you like (steps 2–4 below).
+
 ### 2. Put in your CV: `cv/master_cv.yaml`
 Replace the example person with your own facts: experience bullets, education, skills, languages.
 Write 2–3 **summary variants** (e.g. `default`, `research`, or one per search track).
@@ -57,6 +63,7 @@ Adjust the Adzuna countries and search words, and add the career pages of compan
 
 ### 6. Run it
 **Actions → Job Scout → Run workflow** (tick *Dry run* for a test; results are a download on the run page).
+Tick **Forget already-sent jobs** to get earlier jobs emailed again (e.g. after improving your CV).
 After that it runs automatically every Tuesday, Friday and Saturday. Change `cron` in `.github/workflows/scout.yml`
 for daily (`"43 5 * * *"`) or weekly (`"43 5 * * 1"`).
 

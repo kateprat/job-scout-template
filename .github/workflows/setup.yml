@@ -1,0 +1,43 @@
+name: Setup from form
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  setup:
+    # only the repo owner or collaborators can configure the scout (not strangers on a public repo)
+    if: startsWith(github.event.issue.title, 'Setup') && contains(fromJSON('["OWNER","COLLABORATOR","MEMBER"]'), github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - name: Build CV and settings from the form
+        env:
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          printf '%s' "$BODY" > /tmp/issue_body.md
+          python -m scout.setup_from_issue /tmp/issue_body.md
+      - name: Save
+        run: |
+          git config user.name "job-scout-bot"
+          git config user.email "job-scout-bot@users.noreply.github.com"
+          git add cv/master_cv.yaml config/profile.yaml config/sources.yaml
+          git diff --cached --quiet || git commit -m "Setup from form (issue #${{ github.event.issue.number }})"
+          git push
+      - name: Reply on the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue comment ${{ github.event.issue.number }} --repo ${{ github.repository }} --body-file output/setup_summary.md
+      - name: Report a problem
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue comment ${{ github.event.issue.number }} --repo ${{ github.repository }} --body "Setup failed — check that the form has a name and at least one work-experience block starting with ## (see the Actions tab for details)."

@@ -1,0 +1,150 @@
+name: "Set up my job search"
+description: Fill this in once. The scout turns it into your CV file and your search settings.
+title: "Setup: my job search"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fill in what applies to you and click **Submit**. A few minutes later the scout writes your
+        `cv/master_cv.yaml` and `config/profile.yaml` and replies here with a summary.
+        You can edit this issue later and it updates the files again.
+        **Only write things that are true** — the tailored CVs are built only from what you enter here.
+
+  # ---------- about you ----------
+  - type: input
+    id: name
+    attributes: {label: Full name}
+    validations: {required: true}
+  - type: input
+    id: headline
+    attributes:
+      label: Title under your name
+      placeholder: "e.g. Marine Biologist · MSc University of Bergen"
+  - type: input
+    id: email
+    attributes: {label: Email for your CV}
+    validations: {required: true}
+  - type: input
+    id: phone
+    attributes: {label: Phone (optional)}
+  - type: input
+    id: address
+    attributes: {label: Address or city for your CV}
+  - type: input
+    id: citizenship
+    attributes:
+      label: Citizenship / work permits
+      placeholder: "e.g. Swiss and Cypriot citizen"
+  - type: input
+    id: linkedin
+    attributes: {label: LinkedIn URL (optional)}
+  - type: textarea
+    id: summary
+    attributes:
+      label: Short profile (2–3 sentences, shown at the top of your CV)
+
+  # ---------- what you're looking for ----------
+  - type: textarea
+    id: roles
+    attributes:
+      label: Job titles you want (one per line)
+      placeholder: |
+        Data Analyst
+        Research Assistant
+    validations: {required: true}
+  - type: input
+    id: home_city
+    attributes:
+      label: Where you live, and towns you'd commute to (comma-separated)
+      placeholder: "Zurich, Winterthur, Baden"
+    validations: {required: true}
+  - type: input
+    id: country
+    attributes:
+      label: Your country
+      placeholder: "Switzerland"
+    validations: {required: true}
+  - type: dropdown
+    id: country_code
+    attributes:
+      label: Your country for the job search
+      options: [ch, de, at, gb, fr, it, nl, es, be, pl, us, ca, au, nz, sg, in, za, br, mx]
+    validations: {required: true}
+  - type: dropdown
+    id: remote
+    attributes:
+      label: Remote work
+      options: ["Fine, also outside my area", "Only near home", "Remote only"]
+  - type: textarea
+    id: dream
+    attributes:
+      label: "Optional: a field you'd move anywhere for (keywords, one per line)"
+      placeholder: |
+        ocean
+        marine
+        climate
+  - type: input
+    id: relocate
+    attributes:
+      label: "Optional: countries you'd move to for that field (search codes, comma-separated)"
+      placeholder: "gb, nl, de, no, au"
+  - type: input
+    id: no_visa
+    attributes:
+      label: "Optional: countries/regions where you can work without a visa"
+      placeholder: "Switzerland, EU, UK"
+  - type: textarea
+    id: avoid
+    attributes:
+      label: "Optional: words in job titles you never want (one per line)"
+      placeholder: |
+        sales
+        internship
+
+  # ---------- your CV ----------
+  - type: textarea
+    id: experience
+    attributes:
+      label: Work experience
+      description: "One block per job. First line: `## Title | Employer | City | Dates`, then one line per bullet starting with `-`."
+      value: |
+        ## Job title | Employer | City | 01/2023 – present
+        - What you did or achieved
+        - Another bullet
+
+        ## Earlier job | Employer | City | 2021 – 2022
+        - Bullet
+      render: markdown
+    validations: {required: true}
+  - type: textarea
+    id: education
+    attributes:
+      label: Education
+      description: "One block per degree: `## Degree | School | Dates`, optionally a second line (e.g. thesis title)."
+      value: |
+        ## MSc ... | University | 2020 – 2022
+        Thesis: ...
+      render: markdown
+  - type: textarea
+    id: skills
+    attributes:
+      label: Skills (one group per line, `Group: item, item, item`)
+      value: |
+        Programming: Python, R
+        Data: Statistics, Data visualisation
+        Tools: Excel, Git
+  - type: textarea
+    id: languages
+    attributes:
+      label: Languages (one per line)
+      value: |
+        English – native
+        German – fluent
+  - type: input
+    id: interests
+    attributes:
+      label: Interests (optional, comma-separated)
+  - type: textarea
+    id: publications
+    attributes:
+      label: "Optional: publications (one per line; **bold** your name, *italic* journal)"
