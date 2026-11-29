@@ -8,8 +8,10 @@
          font-size: 9.6pt; line-height: 1.38; color: #1d2733; }
   a { color: inherit; text-decoration: none; }
   .page { display: flex; min-height: 297mm; }
-  aside { width: 64mm; background: #eef3f6; padding: 16mm 7mm 12mm 11mm; }
+  aside { width: 64mm; background: #eef3f6; padding: 14mm 7mm 12mm 11mm; }
   main  { flex: 1; padding: 16mm 13mm 12mm 9mm; }
+  .photo { display: block; width: 34mm; height: 34mm; border-radius: 50%; object-fit: cover; margin: 0 0 7mm 4mm; }
+  .photo-one { float: right; width: 24mm; height: 24mm; border-radius: 50%; object-fit: cover; margin: 0 0 2mm 4mm; }
   h1 { font-size: 21pt; margin: 0 0 1mm; color: #0d3b52; font-weight: 700; }
   .headline { font-size: 10.5pt; color: #3d5a6c; margin-bottom: 5mm; }
   .summary { margin: 0 0 6mm; }
@@ -45,6 +47,7 @@
 <body class="{{ 'one' if layout == 'one-column' else '' }}"><div class="page">
 {%- macro sidebar(with_contact=True) %}
 <aside>
+  {% if with_contact and cv.photo_src %}<img class="photo" src="{{ cv.photo_src }}" alt="">{% endif %}
   {% if with_contact %}
   <h2>{{ L.contact or 'Contact' }}</h2>
   <p>{{ cv.contact.email }}</p><p>{{ cv.contact.phone }}</p><p>{{ cv.contact.address }}</p>
@@ -64,6 +67,7 @@
 {%- endmacro %}
 {% if layout != 'one-column' %}{{ sidebar() }}{% endif %}
 <main>
+  {% if layout == 'one-column' and cv.photo_src %}<img class="photo-one" src="{{ cv.photo_src }}" alt="">{% endif %}
   <h1>{{ cv.name }}</h1>
   <div class="headline">{{ cv.headline }}</div>
   {% if layout == 'one-column' %}<p class="contactline">{{ cv.contact.email }} · {{ cv.contact.phone }} · {{ cv.contact.address }} · {{ cv.contact.citizenship }}{% if cv.contact.linkedin_url %} · <a href="{{ cv.contact.linkedin_url }}">{{ cv.contact.linkedin_url | replace('https://www.', '') }}</a>{% endif %}{% if cv.contact.github %} · {{ cv.contact.github }}{% endif %}</p>{% endif %}

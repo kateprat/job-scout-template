@@ -1,6 +1,7 @@
 # EXAMPLE master CV (fictional person). Replace everything with your own true facts.
 # The tailored CVs only reorder what is in here — they never add or reword anything.
 name: Alex Muster
+# photo: photo.jpg   # put a square photo in the cv/ folder and uncomment
 headline: Data Analyst · MSc Environmental Science
 
 contact:

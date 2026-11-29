@@ -130,3 +130,12 @@ def test_real_cvs_render_one_page_and_pass_style(tmp_path):
         assert render.render_pdf(c, tmp_path / f"{f}.pdf") == 1
         assert render.render_pdf(c, tmp_path / f"{f}_ats.pdf", "one-column") <= 2
         assert scout_main.style_warnings([c], real_profile) == []
+
+
+def test_photo_rules():
+    ch = Job("t", "A", "Data Scientist", "Zürich", "u", "python")
+    uk = Job("adzuna:gb", "B", "Marine Data Scientist", "Plymouth, UK", "u", "ocean data")
+    anon = Job("t", "C", "Data Scientist", "Basel", "u", "Bitte senden Sie Ihre Unterlagen ohne Foto.")
+    assert scout_main.wants_photo(ch, PROFILE)
+    assert not scout_main.wants_photo(uk, PROFILE)
+    assert not scout_main.wants_photo(anon, PROFILE)

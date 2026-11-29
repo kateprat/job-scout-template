@@ -12,13 +12,15 @@ def safe_name(s: str, n: int = 40) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "-", s).strip("-")[:n] or "job"
 
 
-def render_pdf(cv: dict, out_path: Path, layout: str = "two-column") -> int:
+def render_pdf(cv: dict, out_path: Path, layout: str = "two-column", with_photo: bool = True) -> int:
     """Write the CV as a text-based PDF (readable by ATS scanners). Returns the number of pages."""
     from weasyprint import HTML
     env = Environment(loader=FileSystemLoader(ROOT / "cv"), autoescape=select_autoescape())
     cv = dict(cv)
     cv.setdefault("summary", (cv.get("summaries") or {}).get("default", ""))
     cv.setdefault("headline", (cv.get("headlines") or {}).get("default", ""))
+    photo = ROOT / "cv" / cv["photo"] if cv.get("photo") else None
+    cv["photo_src"] = photo.as_uri() if (photo and photo.exists() and with_photo) else ""
     html = env.get_template("template.html.j2").render(cv=cv, layout=layout)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     doc = HTML(string=html).render()

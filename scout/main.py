@@ -36,6 +36,18 @@ def posting_language(job) -> str:
     return "de" if len(DE_WORDS.findall(text)) > len(EN_WORDS.findall(text)) else "en"
 
 
+NO_PHOTO_ASKED = re.compile(r"without (a )?photo|no photo|ohne (bewerbungs)?foto|kein(e|en)? (bewerbungs)?foto|"
+                            r"anonymi[sz]ed application|anonymisierte bewerbung|sans photo", re.I)
+
+
+def wants_photo(job, profile: dict) -> bool:
+    """Photo unless the ad asks for none or the job is in a country where photos aren't customary."""
+    if NO_PHOTO_ASKED.search(job.description or ""):
+        return False
+    pat = profile.get("cv", {}).get("no_photo_locations")
+    return not (pat and re.search(pat, f"{job.location} {job.source}", re.I))
+
+
 def style_warnings(cvs: list[dict], profile: dict) -> list[str]:
     """Phrases you decided not to use (config/profile.yaml → style.avoid_phrases) found in a master CV."""
     out = []
@@ -118,14 +130,17 @@ def run(args) -> None:
             stem = f"CV_{render.safe_name(base['name'], 30)}_{render.safe_name(m['company'], 25)}_{render.safe_name(m['title'], 35)}"
             for drop in range(0, 8):
                 tcv, emphasis = tailor.tailor(m["_job"], m, base, profile, drop_optional=drop)
-                pages = render.render_pdf(tcv, run_dir / f"{stem}.pdf", layout)
+                photo = wants_photo(m["_job"], profile)
+                pages = render.render_pdf(tcv, run_dir / f"{stem}.pdf", layout, photo)
                 if pages <= 1 or "reserve items shown" not in emphasis:
                     break
             attachments.append(run_dir / f"{stem}.pdf")
             if cv_cfg.get("ats_variant"):
-                render.render_pdf(tcv, run_dir / f"{stem}_ATS.pdf", "one-column")
+                render.render_pdf(tcv, run_dir / f"{stem}_ATS.pdf", "one-column", photo)
                 attachments.append(run_dir / f"{stem}_ATS.pdf")
             m["cv_file"], m["emphasis"], m["cv_lang"] = f"{stem}.pdf", emphasis, base.get("language", "en")
+            if not photo:
+                m["emphasis"] += " · without photo (ad or country)"
             if pages > 1:
                 m["emphasis"] += " · NOTE: runs over one page"
         except Exception as e:  # noqa: BLE001
