@@ -75,6 +75,9 @@ def run(args) -> None:
     cvs = {cv.get("language", "en"): cv}
     if (ROOT / "cv" / "master_cv.de.yaml").exists():
         cvs["de"] = load_yaml("cv/master_cv.de.yaml")
+    if cv.get("example"):
+        log.warning("cv/master_cv.yaml is still the example person — set up your CV first (see README). Skipping run.")
+        return
     cv_cfg = profile.get("cv", {})
     layout = cv_cfg.get("layout", "two-column")
     tpl = cv_cfg.get("template", "template.html.j2")
