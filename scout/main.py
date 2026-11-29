@@ -77,6 +77,7 @@ def run(args) -> None:
         cvs["de"] = load_yaml("cv/master_cv.de.yaml")
     cv_cfg = profile.get("cv", {})
     layout = cv_cfg.get("layout", "two-column")
+    tpl = cv_cfg.get("template", "template.html.j2")
     mcfg = profile["matching"]
     if args.max_tailor is not None:
         mcfg["max_tailor_per_run"] = args.max_tailor
@@ -131,14 +132,14 @@ def run(args) -> None:
             for drop in range(0, 8):
                 tcv, emphasis = tailor.tailor(m["_job"], m, base, profile, drop_optional=drop)
                 photo = wants_photo(m["_job"], profile)
-                pages = render.render_pdf(tcv, run_dir / f"{stem}.pdf", layout, photo)
+                pages = render.render_pdf(tcv, run_dir / f"{stem}.pdf", layout, photo, tpl)
                 if pages <= 1 or "reserve items shown" not in emphasis:
                     break
             attachments.append(run_dir / f"{stem}.pdf")
             if cv_cfg.get("attach_docx", True):
                 attachments.append(docx_cv.render_docx(tcv, run_dir / f"{stem}.docx", photo))
             if cv_cfg.get("ats_variant"):
-                render.render_pdf(tcv, run_dir / f"{stem}_ATS.pdf", "one-column", photo)
+                render.render_pdf(tcv, run_dir / f"{stem}_ATS.pdf", "one-column", photo, tpl)
                 attachments.append(run_dir / f"{stem}_ATS.pdf")
             m["cv_file"], m["emphasis"], m["cv_lang"] = f"{stem}.pdf", emphasis, base.get("language", "en")
             if not photo:
@@ -151,8 +152,8 @@ def run(args) -> None:
     # base CVs every run (in the run's download on GitHub), so you can always check the master version
     for lang, c in cvs.items():
         try:
-            render.render_pdf(c, run_dir / f"CV_base_{lang}.pdf", layout)
-            render.render_pdf(c, run_dir / f"CV_base_{lang}_ATS.pdf", "one-column")
+            render.render_pdf(c, run_dir / f"CV_base_{lang}.pdf", layout, True, tpl)
+            render.render_pdf(c, run_dir / f"CV_base_{lang}_ATS.pdf", "one-column", True, tpl)
             docx_cv.render_docx(c, run_dir / f"CV_base_{lang}.docx")
         except Exception as e:  # noqa: BLE001
             log.error("base CV (%s) failed: %s", lang, e)

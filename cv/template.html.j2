@@ -86,13 +86,13 @@
   {% for e in cv.education %}
   <div class="job">
     <div class="row"><span class="role">{{ e.degree }} · {{ e.org }}</span><span class="dates">{{ e.dates }}</span></div>
-    {% if e.note %}<div class="note">{{ e.note }}</div>{% endif %}
+    {% if e.note %}<div class="note">{{ e.note | inline_md }}</div>{% endif %}
   </div>
   {% endfor %}
 
   {% if cv.publications %}
   <h2>{{ L.publication or 'Publication' }}</h2>
-  {% for p in cv.publications %}<p class="note">{{ p }}</p>{% endfor %}
+  {% for p in cv.publications %}<p class="note">{{ p | inline_md }}</p>{% endfor %}
   {% endif %}
 </main>
 {% if layout == 'one-column' %}{{ sidebar(False) }}{% endif %}
