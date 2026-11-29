@@ -1,0 +1,114 @@
+"""Rule-based matching — no AI API needed.
+
+score (0-100) = skills (40) + title (20) + similarity to CV (25) + location (15) - penalties
+"""
+from __future__ import annotations
+
+import logging
+import re
+
+from .prefilter import REMOTE, Places
+
+log = logging.getLogger(__name__)
+
+SENIOR_HARD = re.compile(r"\b(principal|head of|director|vp|vice president|chief|staff)\b", re.I)
+SENIOR_SOFT = re.compile(r"\b(senior|sr\.?|lead)\b", re.I)
+PHD_REQ = re.compile(r"(phd|ph\.d|doctorate|doktorat|promotion)[^.]{0,60}(required|essential|mandatory|erforderlich|"
+                     r"vorausgesetzt|must)|(required|essential|must have)[^.]{0,40}(phd|ph\.d|doctorate)", re.I)
+YEARS_REQ = re.compile(r"(\d{1,2})\s*\+?\s*(?:-\s*\d+\s*)?(?:years|yrs|jahre)", re.I)
+LANG_REQ = re.compile(r"(fluent|fliessend|fließend|verhandlungssicher|excellent|native)[^.]{0,40}"
+                      r"(french|français|franz|italian|italien|spanish|dutch|norwegian|danish|swedish|"
+                      r"portuguese|japanese|mandarin|chinese)", re.I)
+
+
+def _term_re(term: str) -> re.Pattern:
+    return re.compile(r"(?<![a-z0-9])" + re.escape(term.lower()), re.I)
+
+
+class Scorer:
+    def __init__(self, cv: dict, profile: dict):
+        self.profile = profile
+        self.places = Places(profile)
+        self.years_soft = profile.get("matching", {}).get("years_soft", 5)
+        self.years_hard = profile.get("matching", {}).get("years_hard", 7)
+        self.terms = [(t, w, _term_re(t)) for t, w in profile["skill_terms"].items()]
+        self.title_terms = {k: [_term_re(x) for x in v["title_terms"]] for k, v in profile["tracks"].items()}
+        self.cv_text = " ".join(
+            [b["text"] for e in cv["experience"] for b in e["bullets"]]
+            + list(cv["summaries"].values())
+            + [i for s in cv["skills"] for i in s["items"]]
+            + [f"{e['degree']} {e.get('note', '')}" for e in cv["education"]])
+        self.sim = self._make_similarity(profile.get("similarity", "auto"))
+
+    # --- similarity backend: multilingual embeddings if available, else TF-IDF ---
+    def _make_similarity(self, mode: str):
+        if mode in ("auto", "embeddings"):
+            try:
+                from sentence_transformers import SentenceTransformer
+                model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+                cv_vec = model.encode(self.cv_text, normalize_embeddings=True)
+                log.info("similarity: multilingual embeddings")
+                return lambda text: max(0.0, min(1.0, (float(model.encode(text[:4000], normalize_embeddings=True) @ cv_vec) - 0.15) / 0.45))
+            except Exception as e:  # noqa: BLE001
+                if mode == "embeddings":
+                    raise
+                log.info("embeddings unavailable (%s) — using TF-IDF", type(e).__name__)
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        from sklearn.metrics.pairwise import cosine_similarity
+
+        def tfidf(text: str) -> float:
+            v = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), sublinear_tf=True).fit([self.cv_text, text])
+            m = v.transform([self.cv_text, text])
+            return min(1.0, float(cosine_similarity(m[0], m[1])[0, 0]) / 0.30)
+        return tfidf
+
+    def score(self, job, track: str) -> dict:
+        text = f"{job.title}. {job.description}"
+        hits = [(t, w) for t, w, rx in self.terms if rx.search(text)]
+        skill_pts = 40 * min(1.0, sum(w for _, w in hits) / 14)
+        title_pts = 20 if any(rx.search(job.title) for rx in self.title_terms[track]) else 0
+        sim = self.sim(text) if len(job.description) > 200 else 0.4
+        sim_pts = 25 * sim
+
+        loc, gaps, pl = job.location, [], self.places
+        if self.profile["tracks"][track].get("location", "home") == "home":
+            if pl.is_home_city(loc):
+                loc_pts = 15
+            elif pl.is_home_country(loc):
+                loc_pts = 12 if REMOTE.search(text) else 6
+            elif REMOTE.search(loc + " " + job.description[:1500]):
+                loc_pts = 10
+            elif job.source.startswith("alert:"):
+                loc_pts = 10; gaps.append("location not in alert — check")
+            else:
+                loc_pts = 0
+        else:  # "anywhere"
+            if pl.is_home_country(loc) or pl.open.search(loc):
+                loc_pts = 15
+            elif re.search(r"remote", loc, re.I):
+                loc_pts = 12
+            else:
+                loc_pts = 8; gaps.append("outside your work-permit area — check visa")
+
+        pen = 0
+        if SENIOR_HARD.search(job.title):
+            pen += 25; gaps.append("very senior title")
+        elif SENIOR_SOFT.search(job.title):
+            pen += 6; gaps.append("senior title")
+        if PHD_REQ.search(job.description):
+            pen += 12; gaps.append("PhD required")
+        yrs = [int(y) for y in YEARS_REQ.findall(job.description) if 0 < int(y) < 30]
+        if yrs and max(yrs) >= self.years_soft:
+            pen += 12 if max(yrs) >= self.years_hard else 6; gaps.append(f"asks {max(yrs)}+ years")
+        if LANG_REQ.search(job.description):
+            pen += 10; gaps.append("other language required (" + LANG_REQ.search(job.description).group(2) + ")")
+        if len(job.description) < 200:
+            gaps.append("little description — open the posting")
+
+        score = round(max(0, min(100, skill_pts + title_pts + sim_pts + loc_pts - pen)))
+        major = any(g.startswith(("very senior", "PhD", "other language")) for g in gaps)
+        chance = "high" if score >= 75 and not major else "medium" if score >= 60 else "low"
+        top = [t for t, _ in sorted(hits, key=lambda x: -x[1])][:8]
+        return {"score": score, "chance": chance, "track": track, "location_ok": loc_pts > 0,
+                "why": ", ".join(top) or "general fit", "gaps": "; ".join(gaps) or "none spotted",
+                "matched_terms": [t for t, _ in hits]}

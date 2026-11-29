@@ -1,0 +1,81 @@
+name: Job Scout
+
+on:
+  schedule:
+    - cron: "43 5 * * 2,5,6" # Tue, Fri, Sat, 06:43 Zurich (winter) / 07:43 (summer)
+  workflow_dispatch:          # "Run workflow" button in the Actions tab
+    inputs:
+      dry_run:
+        description: "Dry run (no email, digest only as artifact)"
+        type: boolean
+        default: false
+      max_tailor:
+        description: "Max tailored CVs this run (blank = config)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: job-scout
+  cancel-in-progress: false
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: System libraries for PDF rendering
+        run: sudo apt-get update -q && sudo apt-get install -y -q libpango-1.0-0 libpangoft2-1.0-0 fonts-inter fonts-dejavu-core
+
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt sentence-transformers playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Cache embedding model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-paraphrase-multilingual-MiniLM-L12-v2
+
+      - name: Tests
+        run: python -m pytest -q
+
+      - name: Run scout
+        env:
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: |
+          ARGS=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          if [ -n "${{ inputs.max_tailor }}" ]; then ARGS="$ARGS --max-tailor ${{ inputs.max_tailor }}"; fi
+          rm -rf output
+          python -m scout.main $ARGS
+
+      - name: Keep digest + tailored CVs (30 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: job-scout-${{ github.run_number }}
+          path: output/
+          retention-days: 30
+
+      - name: Save seen-jobs state and report
+        if: success()
+        run: |
+          git config user.name "job-scout-bot"
+          git config user.email "job-scout-bot@users.noreply.github.com"
+          git add data/seen.json reports/
+          git diff --cached --quiet || git commit -m "Scout run $(date -u +%F)" && git push

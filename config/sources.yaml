@@ -1,0 +1,84 @@
+# Where the scout looks. Every run reports each source's health in the email,
+# so broken URLs/slugs show up there — fix or delete them here.
+#
+# Types:
+#   adzuna          job-board aggregator API (needs ADZUNA_APP_ID / ADZUNA_APP_KEY, free at developer.adzuna.com)
+#   remotive        remote-jobs API, no key
+#   greenhouse      company career portal on Greenhouse   (slug = boards.greenhouse.io/<slug>)
+#   lever           company career portal on Lever        (slug = jobs.lever.co/<slug>)
+#   ashby           company career portal on Ashby        (slug = jobs.ashbyhq.com/<slug>)
+#   smartrecruiters company career portal on SmartRecruiters (slug = jobs.smartrecruiters.com/<slug>)
+#   workday         company portal on Workday (url = https://<tenant>.wdN.myworkdayjobs.com/<site>)
+#   rss             an RSS/Atom feed of job postings (best option whenever a site offers one)
+#   page            ANY careers/search page, scanned like a feed: every link that looks like a job
+#                   posting is an item; new links = new jobs. Optional per page:
+#                     location: where the jobs are (pages rarely say it per link)
+#                     link_pattern: regex the posting links must match, if the default guess picks up junk
+#                     render: auto (default) = if no postings are found, the page is opened in a real
+#                             (headless) browser so JavaScript-loaded job lists work too;
+#                             always = always use the browser; never = never.
+#                   Pages still at 0 are listed in the email under "Sources to check".
+#
+# Tip: to add a company, open its careers page; if the URL contains greenhouse / lever / ashby /
+# smartrecruiters / myworkdayjobs, use that type, otherwise use `page` with the URL.
+
+# Job-alert emails (Indeed, Glassdoor, LinkedIn, jobs.ch, jobup.ch) read from a dedicated Gmail
+# account that only receives job alerts. Uses SMTP_USER / SMTP_PASSWORD (or ALERTS_USER / ALERTS_PASSWORD).
+alert_emails: true
+
+adzuna:
+  - country: ch
+    queries: [data scientist, machine learning, forecasting, bioinformatics, data engineer,
+              mlops, statistician, computational biology]
+  # Ocean track: coastal countries, ocean-specific queries
+  - country: gb
+    queries: [marine data scientist, ocean data, oceanography, fisheries data, marine machine learning]
+  - country: nl
+    queries: [ocean data, marine data, maritime data scientist]
+  - country: de
+    queries: [marine data scientist, ocean data, meeresforschung data]
+  - country: fr
+    queries: [ocean data scientist, marine data]
+  - country: es
+    queries: [marine data scientist, ocean data]
+  - country: it
+    queries: [marine data scientist]
+  - country: au
+    queries: [marine data scientist, ocean data, fisheries data]
+  - country: nz
+    queries: [marine data, ocean data]
+  - country: us
+    queries: [ocean data scientist, marine data scientist, oceanography machine learning]
+  - country: ca
+    queries: [ocean data scientist, marine data]
+  - country: sg
+    queries: [marine data, maritime data scientist]
+
+remotive:
+  - search: data scientist
+  - search: machine learning
+  - search: ocean
+
+companies:
+  # --- Zurich tech / data ---
+  - {type: greenhouse, slug: scandit, company: Scandit}
+  - {type: lever, slug: anybotics, company: ANYbotics}
+  - {type: page, company: ETH Zurich, location: "Zurich", url: "https://jobs.ethz.ch/"}
+  - {type: page, company: jobs.ch (Data Scientist Zurich), location: "Zurich", url: "https://www.jobs.ch/en/vacancies/?term=data%20scientist&location=Z%C3%BCrich"}
+  - {type: page, company: jobs.ch (Machine Learning Zurich), location: "Zurich", url: "https://www.jobs.ch/en/vacancies/?term=machine%20learning&location=Z%C3%BCrich"}
+  - {type: page, company: Swiss Data Science Center, location: "Zurich / Lausanne", url: "https://www.datascience.ch/careers"}
+
+  # --- Swiss aquatic / environmental research ---
+  - {type: page, company: Eawag, location: "Dübendorf (Zurich), Switzerland", url: "https://apply.refline.ch/673277/search.html"}
+  - {type: page, company: WSL (via jobs.ch), location: "Birmensdorf (Zurich), Switzerland", url: "https://www.jobs.ch/en/vacancies/?term=WSL%20Birmensdorf"}
+
+  # --- Ocean / marine ---
+  - {type: greenhouse, slug: globalfishingwatch, company: Global Fishing Watch}
+  - {type: page, company: EURAXESS (ocean data), url: "https://euraxess.ec.europa.eu/jobs/search?keywords=ocean%20data"}
+  - {type: page, company: EURAXESS (marine machine learning), url: "https://euraxess.ec.europa.eu/jobs/search?keywords=marine%20machine%20learning"}
+  - {type: page, company: GEOMAR Kiel, location: "Kiel, Germany", url: "https://www.geomar.de/en/karriere", link_pattern: "job-single"}
+  - {type: page, company: National Oceanography Centre (UK), location: "Southampton / Liverpool, UK", url: "https://careers.noc.ac.uk/vacancies.html", link_pattern: "/vacancy/"}
+  - {type: page, company: MBARI, location: "Moss Landing, California, USA", url: "https://www.mbari.org/about/careers/"}
+  - {type: page, company: EMBL-EBI, location: "Hinxton near Cambridge, UK", url: "https://www.ebi.ac.uk/about/jobs"}
+  - {type: page, company: Mercator Ocean, location: "Toulouse, France", url: "https://mercator-ocean.eu/en/job-opportunities"}
+  - {type: page, company: Alfred Wegener Institute (AWI), location: "Bremerhaven, Germany", url: "https://www.awi.de/en/work-study/jobs/job-offer.html"}

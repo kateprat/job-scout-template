@@ -1,0 +1,128 @@
+# What you're looking for. Edit freely — the matcher reads all of this.
+
+candidate_notes: >-
+  EXAMPLE profile (fictional person): data analyst in Zurich who also wants ocean/marine data jobs
+  anywhere. Replace the tracks, keywords and places below with your own search.
+
+# Where you live and can work. Patterns are regular expressions matched against job locations.
+home:
+  city_pattern: "z[üu]rich|winterthur|zug\\b|baar|baden|aarau|schlieren|d[üu]bendorf|kloten|wallisellen|opfikon|r[üu]schlikon|thalwil|uster|zollikon|k[üu]snacht|horgen|w[äa]denswil|dietikon|birmensdorf"
+  country_pattern: "switzerland|schweiz|suisse|svizzera|\\bch\\b|basel|bern|luzern|lucerne|st\\.? ?gallen|lausanne|gen[eè]v|geneva"
+  # Places you can work without a visa (used by tracks with location: anywhere)
+  open_regions_pattern: "united kingdom|\\buk\\b|england|scotland|wales|ireland|germany|deutschland|france|spain|espa|portugal|italy|italia|netherlands|nederland|belgium|denmark|norway|sweden|finland|iceland|austria|greece|cyprus|malta|croatia|slovenia|poland|estonia|latvia|lithuania|monaco|europe|\\beu\\b|plymouth|southampton|kiel|bremen|hamburg|brest|marseille|toulouse|barcelona|lisbon|amsterdam|bergen|copenhagen|oslo|gothenburg|helsinki|aberdeen|edinburgh|liverpool|bristol|cambridge|oxford|london"
+
+# Search tracks. location: home = home city, home country with remote/hybrid, or remote;
+#                 location: anywhere = worldwide (open_regions preferred, others flagged for visa).
+# require_title_match: the job TITLE must contain an include keyword.
+# domain_keywords (optional): the posting must be about this domain.
+# summary_variant (optional): which summary from master_cv.yaml to use for this track.
+tracks:
+  tech:
+    label: Data science / CS — Zurich
+    description: >-
+      Data science, ML engineering, forecasting, MLOps, analytics engineering,
+      bioinformatics / computational biology and similar roles.
+    location: home
+    require_title_match: true
+    title_terms: [data scien, machine learning, ml engineer, mlops, forecast, statistic, bioinformatic,
+      computational biolog, data engineer, ai engineer, applied scientist, research scientist,
+      datenwissenschaft, quantitative]
+    location_rule: >-
+      Must be based in Zurich (or commutable from Zurich), OR elsewhere in Switzerland
+      with mostly home office, OR fully remote and workable from Switzerland.
+      Reject roles outside Switzerland that require on-site presence.
+    include_keywords: [data scien, machine learning, ml engineer, mlops, forecast, time series,
+      time-series, statistic, bioinformatic, computational biolog, data engineer, analytics,
+      data analyst, ai engineer, llm, quantitative, datenwissenschaft, datenanalys, statistik,
+      bioinformatik, research scientist, applied scientist, modelling, modeling]
+  ocean:
+    label: Marine / ocean + data
+    description: >-
+      Roles combining marine biology, oceanography, fisheries, coastal or climate/ocean science,
+      maritime / ocean tech with data science, ML, software or bioinformatics.
+    location: anywhere
+    summary_variant: ocean
+    title_terms: [data, machine learning, scientist, bioinformatic, computational, modell, modeler,
+      statistic, software, analyst, engineer]
+    location_rule: >-
+      Anywhere in the world. Prefer places close to the ocean, or remote roles.
+      EU/EFTA/UK and Switzerland are easiest (no visa); elsewhere is fine if the role is great,
+      but mention visa needs as a gap.
+    domain_keywords: [ocean, marine, maritime, sea , seas, fisher, coastal, coral, reef, aquacult,
+      oceanograph, blue economy, offshore, hydrograph, vessel, ship, underwater, subsea,
+      sailing, polar, arctic, antarctic, plankton, seagrass, kelp, meeresbiolog, ozean, meer]
+    include_keywords: [data, machine learning, ml , ai , software, python, bioinformatic,
+      statistic, model, analyst, scientist, engineer, computational, gis, remote sensing,
+      research]
+
+# Similarity of each posting to your CV: "auto" = multilingual embeddings (local model,
+# understands German postings) with TF-IDF fallback; "tfidf" = faster, keyword-based only.
+similarity: auto
+
+# Your skills and how much each counts when it appears in a posting (weight 1–3).
+skill_terms:
+  python: 3
+  sql: 2
+  time series: 3
+  time-series: 3
+  zeitreihen: 3
+  forecast: 3
+  prognos: 3
+  machine learning: 3
+  maschinelles lernen: 3
+  deep learning: 2
+  pytorch: 2
+  scikit-learn: 1
+  pandas: 1
+  numpy: 1
+  statistic: 2
+  statistik: 2
+  bayesian: 2
+  causal: 2
+  bioinformatic: 3
+  genomic: 2
+  computational biology: 3
+  biolog: 1
+  docker: 2
+  ci/cd: 1
+  mlops: 2
+  production: 1
+  etl: 2
+  data pipeline: 2
+  fastapi: 1
+  rest api: 1
+  react: 1
+  typescript: 1
+  postgres: 1
+  grafana: 1
+  prometheus: 1
+  llm: 2
+  text mining: 1
+  shiny: 1
+  visualis: 1
+  visualiz: 1
+  linux: 1
+  gpu: 1
+  pharma: 1
+  pharmacokinetic: 2
+  real-world evidence: 1
+  german: 1
+  ocean: 2
+  marine: 2
+
+exclude_title_keywords: [sales, account executive, accountant, accounts payable, recruiter,
+  marketing manager, nurse, driver, cashier, chef, warehouse, praktikum, internship, intern ,
+  werkstudent, working student, phd student, doktorand, lehrling, apprentice, deckhand]
+
+matching:
+  min_score: 62          # 0–100; only jobs at/above this are emailed
+  max_screen_per_run: 300 # cap on jobs scored per run
+  max_tailor_per_run: 8   # tailored CVs per run
+  tailor_min_score: 70
+  years_soft: 5         # postings asking this many years of experience lose a few points
+  years_hard: 7         # ... and this many lose more
+  max_days_old: 21
+
+email:
+  subject_prefix: "[Job Scout]"
+  send_when_empty: true   # still send a short "nothing new" email with source health

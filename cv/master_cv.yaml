@@ -1,0 +1,76 @@
+# EXAMPLE master CV (fictional person). Replace everything with your own true facts.
+# The tailored CVs only reorder what is in here — they never add or reword anything.
+name: Alex Muster
+headline: Data Analyst · MSc Environmental Science
+
+contact:
+  email: alex.muster@example.com
+  phone: "+41 00 000 00 00"
+  address: Musterstrasse 1, 8000 Zurich
+  citizenship: Swiss citizen
+  linkedin: linkedin.com/in/alex-muster
+  github: github.com/alex-muster
+
+# Summary variants. A track in config/profile.yaml can pick one via `summary_variant`;
+# "research" is used for universities/institutes; otherwise "default".
+summaries:
+  default: >-
+    Data analyst with an MSc in Environmental Science. I build data pipelines, dashboards
+    and statistical models in Python and SQL.
+  ocean: >-
+    Data analyst with an MSc in Environmental Science and fieldwork experience at a marine
+    research institute. I want to apply data science to ocean and marine questions.
+  research: >-
+    Data analyst with research experience at a marine institute and an MSc thesis on
+    time series of coastal water quality.
+
+experience:
+  - id: current
+    title: Data Analyst
+    org: Example AG
+    place: Zurich
+    dates: 01/2024 – present
+    bullets:
+      - id: cur_pipelines
+        text: Build automated data pipelines in Python and SQL that feed weekly reports.
+      - id: cur_dash
+        text: Develop dashboards for 5 business teams (Power BI).
+      - id: cur_models
+        text: Forecast monthly demand with time-series models (Python, statsmodels).
+      - id: cur_docker
+        text: Package and deploy analysis tools with Docker.
+  - id: institute
+    title: Research Assistant
+    org: Example Marine Institute
+    place: Kiel (DE)
+    dates: 03/2022 – 12/2023
+    bullets:
+      - id: inst_field
+        text: Collected and analysed ocean sensor data from research cruises (R).
+      - id: inst_stats
+        text: Statistical modelling of plankton abundance.
+
+education:
+  - degree: MSc Environmental Science
+    org: Example University
+    dates: 09/2020 – 10/2022
+    note: "Thesis: Time series of coastal water quality"
+
+publications: []
+
+skills:
+  - id: programming
+    label: Programming
+    items: ["Advanced: Python, SQL", "Working: R"]
+  - id: data_science
+    label: Data Science
+    items: [Time-series forecasting, Statistical modelling, Machine learning, Data visualisation]
+  - id: engineering
+    label: Engineering
+    items: [ETL & data pipelines, Docker, Git]
+  - id: tools
+    label: Tools
+    items: [pandas, scikit-learn, Power BI]
+
+languages: [German – native, English – fluent, French – basic]
+interests: [Sailing, diving]

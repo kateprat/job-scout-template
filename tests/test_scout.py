@@ -1,0 +1,98 @@
+import datetime as dt
+import json
+from pathlib import Path
+
+import yaml
+
+from scout import main as scout_main, prefilter, scoring, sources, tailor
+from scout.sources import Job
+
+ROOT = Path(__file__).resolve().parent.parent
+FIX = Path(__file__).resolve().parent / "fixtures"
+CV = yaml.safe_load((FIX / "cv.yaml").read_text())
+PROFILE = yaml.safe_load((FIX / "profile.yaml").read_text())
+PROFILE["similarity"] = "tfidf"  # no model download in tests
+
+GOOD = ("We are looking for a Data Scientist to build time series forecasting models in Python and SQL, "
+        "deploy them with Docker and CI/CD, and work with machine learning, Bayesian statistics and PyTorch. "
+        "Hybrid work, office in Zurich. ") * 3
+
+
+class FakeResp:
+    def __init__(self, text): self.text, self.content = text, text.encode()
+
+
+def test_prefilter():
+    assert prefilter.classify(Job("t", "A", "Senior Data Scientist", "Zürich", "u1", "forecasting"), PROFILE)["track"] == "tech"
+    assert prefilter.classify(Job("t", "B", "Marine Data Scientist", "Plymouth, UK", "u2", "ocean data machine learning"), PROFILE)["track"] == "ocean"
+    assert prefilter.classify(Job("t", "A", "Data Scientist", "Berlin", "u3", "on-site only"), PROFILE) is None
+    assert prefilter.classify(Job("t", "A", "Sales Manager Data", "Zürich", "u4", ""), PROFILE) is None
+
+
+def test_scoring_ranks_sensibly():
+    sc = scoring.Scorer(CV, PROFILE)
+    good = sc.score(Job("t", "A", "Data Scientist", "Zürich", "u", GOOD), "tech")
+    senior = sc.score(Job("t", "A", "Head of Data Science", "Zürich", "u",
+                          GOOD + " PhD required. 10+ years of experience. Fluent French essential."), "tech")
+    assert good["score"] >= 75 and good["chance"] == "high"
+    assert senior["score"] < good["score"] - 30 and "PhD required" in senior["gaps"]
+    far = sc.score(Job("t", "B", "Ocean Data Scientist", "Hobart, Australia", "u", GOOD), "ocean")
+    assert "visa" in far["gaps"]
+
+
+def test_page_scanner(monkeypatch):
+    html = """<html><body><nav><a href="/jobs">Jobs</a></nav><ul>
+      <li><a href="/jobs/123-data-scientist">Data Scientist (80-100%)</a> Zurich</li>
+      <li><a href="/jobs/124">Postdoc in Ocean Modelling</a></li>
+      <li><a href="/about">About us</a></li><li><a href="/jobs/apply">Apply</a></li></ul></body></html>"""
+    monkeypatch.setattr(sources, "_get", lambda url, **kw: FakeResp(html))
+    jobs = sources.fetch_page("https://example.org/careers", "Ex", "Zurich")
+    assert [j.title for j in jobs] == ["Data Scientist (80-100%)", "Postdoc in Ocean Modelling"]
+    assert jobs[0].url == "https://example.org/jobs/123-data-scientist"
+
+
+def test_rss(monkeypatch):
+    rss = """<?xml version="1.0"?><rss version="2.0"><channel><title>Jobs</title>
+      <item><title>Marine Data Analyst</title><link>https://x.org/1</link><description>ocean data</description></item>
+      </channel></rss>"""
+    monkeypatch.setattr(sources, "_get", lambda url, **kw: FakeResp(rss))
+    jobs = sources.fetch_rss("https://x.org/feed", "X", "Kiel")
+    assert jobs[0].title == "Marine Data Analyst" and jobs[0].location == "Kiel"
+
+
+def test_tailor_adds_nothing():
+    job = Job("t", "Ocean Lab", "Marine Data Scientist", "Plymouth", "u", "ocean data pipelines docker monitoring grafana")
+    t, _ = tailor.tailor(job, {"track": "ocean"}, CV, PROFILE)
+    assert t["summary"] == CV["summaries"]["ocean"]
+    for a, b in zip(t["experience"], CV["experience"]):
+        assert sorted(x["text"] for x in a["bullets"]) == sorted(x["text"] for x in b["bullets"])
+    for a, b in zip(t["skills"], CV["skills"]):
+        assert sorted(a["items"]) == sorted(b["items"])
+    assert t["experience"][0]["bullets"][0]["id"] in ("cur_pipelines", "cur_docker")
+
+
+def test_end_to_end(tmp_path, monkeypatch):
+    monkeypatch.setattr(scout_main, "load_yaml", lambda p: PROFILE if "profile" in p else CV if "master_cv" in p
+                        else yaml.safe_load((ROOT / p).read_text()))
+    jobs = [Job("fixture", "Acme", "Data Scientist", "Zürich", "https://x/1", GOOD).to_dict(),
+            Job("fixture", "Shop", "Cashier", "Zürich", "https://x/2", "").to_dict()]
+    f = tmp_path / "jobs.json"
+    f.write_text(json.dumps(jobs))
+    scout_main.main(["--jobs-file", str(f), "--dry-run", "--ignore-seen"])
+    out = ROOT / "output" / dt.date.today().isoformat()
+    res = json.loads((out / "matches.json").read_text())
+    assert len(res["matches"]) == 1 and res["matches"][0]["cv_file"].endswith(".pdf")
+    assert (out / res["matches"][0]["cv_file"]).stat().st_size > 5000
+
+
+def test_alert_parser():
+    from scout import alerts
+    html = """<table><tr><td><a href="https://ch.indeed.com/rc/clk?jk=abc123">Data Scientist (80-100%)</a>
+      <br>Swiss Re - Zürich</td></tr>
+      <tr><td><a href="https://ch.indeed.com/rc/clk?jk=def456">Marine Data Analyst</a><br>Ocean Org - Remote</td></tr>
+      <tr><td><a href="https://ch.indeed.com/jobs?q=data">View all jobs</a></td></tr>
+      <tr><td><a href="https://ch.indeed.com/unsubscribe">Unsubscribe</a></td></tr></table>"""
+    jobs = alerts.parse_alert(html, *alerts._site("Indeed <alert@indeed.com>"))
+    assert [j.title for j in jobs] == ["Data Scientist (80-100%)", "Marine Data Analyst"]
+    assert "Zürich" in jobs[0].location or "Zürich" in jobs[0].description
+    assert prefilter.classify(jobs[0], PROFILE)["track"] == "tech"
