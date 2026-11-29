@@ -12,6 +12,8 @@ import json
 import logging
 from pathlib import Path
 
+import re
+
 import yaml
 
 from . import mailer, prefilter, render, scoring, sources, tailor
@@ -23,6 +25,26 @@ log = logging.getLogger("scout")
 
 def load_yaml(p: str) -> dict:
     return yaml.safe_load((ROOT / p).read_text(encoding="utf-8"))
+
+
+DE_WORDS = re.compile(r"\b(und|der|die|das|wir|sie|mit|für|eine?|ist|sind|auf|von|zu|bei|ihre?|unser)\b", re.I)
+EN_WORDS = re.compile(r"\b(and|the|we|you|with|for|an?|is|are|on|of|to|at|your|our)\b", re.I)
+
+
+def posting_language(job) -> str:
+    text = f"{job.title} {job.description}"[:4000]
+    return "de" if len(DE_WORDS.findall(text)) > len(EN_WORDS.findall(text)) else "en"
+
+
+def style_warnings(cvs: list[dict], profile: dict) -> list[str]:
+    """Phrases you decided not to use (config/profile.yaml → style.avoid_phrases) found in a master CV."""
+    out = []
+    for c in cvs:
+        text = tailor.cv_text(c).lower()
+        for ph in profile.get("style", {}).get("avoid_phrases", []):
+            if re.search(r"(?<![a-z])" + re.escape(ph.lower()) + r"(?![a-z])", text):
+                out.append(f"'{ph}' appears in master_cv ({c.get('language', 'en')})")
+    return out
 
 
 def load_seen() -> dict:
@@ -38,6 +60,11 @@ def save_seen(seen: dict, keep_days: int = 150) -> None:
 
 def run(args) -> None:
     profile, cv, srcs = load_yaml("config/profile.yaml"), load_yaml("cv/master_cv.yaml"), load_yaml("config/sources.yaml")
+    cvs = {cv.get("language", "en"): cv}
+    if (ROOT / "cv" / "master_cv.de.yaml").exists():
+        cvs["de"] = load_yaml("cv/master_cv.de.yaml")
+    cv_cfg = profile.get("cv", {})
+    layout = cv_cfg.get("layout", "two-column")
     mcfg = profile["matching"]
     if args.max_tailor is not None:
         mcfg["max_tailor_per_run"] = args.max_tailor
@@ -78,24 +105,48 @@ def run(args) -> None:
             matches.append({**j.to_dict(), **s, "_job": j})
     matches.sort(key=lambda m: -m["score"])
 
-    # 4. tailored CVs
+    # 4. tailored CVs (language of the posting, kept to one page)
     run_dir = OUT / today
     attachments = []
+    all_cv_text = [tailor.cv_text(c) for c in cvs.values()]
+    for m in matches:
+        m["keywords"] = tailor.keyword_report(m["_job"], all_cv_text, profile)
     for m in [m for m in matches if m["score"] >= mcfg["tailor_min_score"]][: mcfg["max_tailor_per_run"]]:
         try:
-            tcv, emphasis = tailor.tailor(m["_job"], m, cv, profile)
-            fname = f"CV_{render.safe_name(cv['name'], 30)}_{render.safe_name(m['company'], 25)}_{render.safe_name(m['title'], 35)}.pdf"
-            attachments.append(render.render_pdf(tcv, run_dir / fname))
-            m["cv_file"], m["emphasis"] = fname, emphasis
+            lang = posting_language(m["_job"])
+            base = cvs.get(lang, cv)
+            stem = f"CV_{render.safe_name(base['name'], 30)}_{render.safe_name(m['company'], 25)}_{render.safe_name(m['title'], 35)}"
+            for drop in range(0, 8):
+                tcv, emphasis = tailor.tailor(m["_job"], m, base, profile, drop_optional=drop)
+                pages = render.render_pdf(tcv, run_dir / f"{stem}.pdf", layout)
+                if pages <= 1 or "reserve items shown" not in emphasis:
+                    break
+            attachments.append(run_dir / f"{stem}.pdf")
+            if cv_cfg.get("ats_variant"):
+                render.render_pdf(tcv, run_dir / f"{stem}_ATS.pdf", "one-column")
+                attachments.append(run_dir / f"{stem}_ATS.pdf")
+            m["cv_file"], m["emphasis"], m["cv_lang"] = f"{stem}.pdf", emphasis, base.get("language", "en")
+            if pages > 1:
+                m["emphasis"] += " · NOTE: runs over one page"
         except Exception as e:  # noqa: BLE001
             log.error("tailoring failed for %s: %s", m["title"], e)
+
+    # base CVs every run (in the run's download on GitHub), so you can always check the master version
+    for lang, c in cvs.items():
+        try:
+            render.render_pdf(c, run_dir / f"CV_base_{lang}.pdf", layout)
+            render.render_pdf(c, run_dir / f"CV_base_{lang}_ATS.pdf", "one-column")
+        except Exception as e:  # noqa: BLE001
+            log.error("base CV (%s) failed: %s", lang, e)
+    warnings = style_warnings(list(cvs.values()), profile)
 
     # 5. report + email
     stats = {"collected": len(jobs), "new": len(new), "screened": len(scores),
              "sources_ok": sum(h["ok"] for h in health)}
     for m in matches:
         m.pop("_job", None)
-    html_body = mailer.build_html(matches, health, stats, {k: v.get("label", k) for k, v in profile["tracks"].items()})
+    html_body = mailer.build_html(matches, health, stats, {k: v.get("label", k) for k, v in profile["tracks"].items()},
+                                 warnings)
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "digest.html").write_text(html_body, encoding="utf-8")
     (run_dir / "matches.json").write_text(json.dumps({"stats": stats, "matches": matches, "health": health},

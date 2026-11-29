@@ -110,6 +110,28 @@ skill_terms:
   ocean: 2
   marine: 2
 
+# CV output
+cv:
+  layout: two-column     # your design; "one-column" = plain layout that every ATS scanner reads in order
+  ats_variant: false     # true = also attach a one-column copy of each tailored CV (for big company portals)
+
+# Phrases you decided not to use. The scout warns in the email if one ever appears in your master CV.
+style:
+  avoid_phrases: [passionate, results-driven, synergy, leverage, cutting-edge, innovative, dynamic,
+    spearheaded, seamless, robust, rockstar, ninja, guru, "team player", "sole developer", mentor,
+    "lead team", "LLM workflows", "LLM integration", NLP, "in production", "across the company",
+    "what it takes"]
+
+# Common skills/tools that postings ask for. Used only for the keyword report in the email
+# ("ad keywords not in your CV") — never added to your CV.
+ats_terms: [aws, azure, gcp, google cloud, kubernetes, spark, pyspark, databricks, snowflake, airflow, dbt,
+  mlflow, tableau, power bi, looker, java, scala, c++, julia, matlab, tensorflow, keras, hugging face,
+  nlp, computer vision, a/b testing, experimentation, time series, forecasting, statistics, deep learning,
+  bayesian, causal inference, bioinformatics, genomics, gis, remote sensing, oceanography, english, german,
+  french, agile, scrum, git, docker, sql, python, r shiny, fastapi, react, typescript, linux, ci/cd,
+  postgresql, etl, data pipeline, machine learning, llm, rag, generative ai, data visualization,
+  data visualisation, stakeholder, communication]
+
 exclude_title_keywords: [sales, account executive, accountant, accounts payable, recruiter,
   marketing manager, nurse, driver, cashier, chef, warehouse, praktikum, internship, intern ,
   werkstudent, working student, phd student, doktorand, lehrling, apprentice, deckhand]

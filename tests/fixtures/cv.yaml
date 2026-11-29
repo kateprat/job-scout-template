@@ -39,6 +39,9 @@ experience:
         text: Forecast monthly demand with time-series models (Python, statsmodels).
       - id: cur_docker
         text: Package and deploy analysis tools with Docker.
+      - id: cur_gis
+        optional: true
+        text: Mapped sensor locations with GIS tools (QGIS).
   - id: institute
     title: Research Assistant
     org: Example Marine Institute

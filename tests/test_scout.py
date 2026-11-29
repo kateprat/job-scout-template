@@ -65,7 +65,10 @@ def test_tailor_adds_nothing():
     t, _ = tailor.tailor(job, {"track": "ocean"}, CV, PROFILE)
     assert t["summary"] == CV["summaries"]["ocean"]
     for a, b in zip(t["experience"], CV["experience"]):
-        assert sorted(x["text"] for x in a["bullets"]) == sorted(x["text"] for x in b["bullets"])
+        master = {x["text"] for x in b["bullets"]}
+        required = {x["text"] for x in b["bullets"] if not x.get("optional")}
+        got = {x["text"] for x in a["bullets"]}
+        assert required <= got <= master  # nothing new, nothing required dropped
     for a, b in zip(t["skills"], CV["skills"]):
         assert sorted(a["items"]) == sorted(b["items"])
     assert t["experience"][0]["bullets"][0]["id"] in ("cur_pipelines", "cur_docker")
@@ -96,3 +99,34 @@ def test_alert_parser():
     assert [j.title for j in jobs] == ["Data Scientist (80-100%)", "Marine Data Analyst"]
     assert "Zürich" in jobs[0].location or "Zürich" in jobs[0].description
     assert prefilter.classify(jobs[0], PROFILE)["track"] == "tech"
+
+
+def test_optional_bullet_only_when_relevant():
+    plain = Job("t", "A", "Data Analyst", "Zürich", "u", "python sql dashboards " * 10)
+    gisjob = Job("t", "B", "GIS Data Analyst", "Zürich", "u", "gis qgis mapping sensor locations python " * 10)
+    prof = {**PROFILE, "skill_terms": {**PROFILE["skill_terms"], "gis": 3, "qgis": 2}}
+    t1, _ = tailor.tailor(plain, {"track": "tech"}, CV, prof)
+    t2, _ = tailor.tailor(gisjob, {"track": "tech"}, CV, prof)
+    ids = lambda t: [b["id"] for b in t["experience"][0]["bullets"]]
+    assert "cur_gis" not in ids(t1) and "cur_gis" in ids(t2)
+
+
+def test_keyword_report_and_language():
+    job = Job("t", "A", "Data Scientist", "Zürich", "u",
+              "Wir suchen eine Person mit Python, SQL und AWS sowie Erfahrung mit Spark für unser Team in Zürich.")
+    rep = tailor.keyword_report(job, [tailor.cv_text(CV)], PROFILE)
+    assert "python" in rep["covered"] and "aws" in rep["missing"] and "spark" in rep["missing"]
+    assert scout_main.posting_language(job) == "de"
+
+
+def test_real_cvs_render_one_page_and_pass_style(tmp_path):
+    from scout import render
+    real_profile = yaml.safe_load((ROOT / "config/profile.yaml").read_text())
+    for f in ["master_cv.yaml", "master_cv.de.yaml"]:
+        p = ROOT / "cv" / f
+        if not p.exists():
+            continue
+        c = yaml.safe_load(p.read_text())
+        assert render.render_pdf(c, tmp_path / f"{f}.pdf") == 1
+        assert render.render_pdf(c, tmp_path / f"{f}_ats.pdf", "one-column") <= 2
+        assert scout_main.style_warnings([c], real_profile) == []

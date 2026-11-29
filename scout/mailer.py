@@ -11,12 +11,18 @@ from pathlib import Path
 CHANCE = {"high": "#1a7f4b", "medium": "#b7791f", "low": "#a33"}
 
 
-def build_html(matches: list[dict], health: list[dict], stats: dict, track_labels: dict | None = None) -> str:
+def build_html(matches: list[dict], health: list[dict], stats: dict, track_labels: dict | None = None,
+               warnings: list[str] | None = None) -> str:
     e = html.escape
     TRACK = track_labels or {}
     rows = []
     for m in matches:
-        cv_line = (f"<div style='color:#0d6e8a'>📎 Tailored CV attached: {e(m['cv_file'])}"
+        kw = m.get("keywords") or {}
+        kw_line = ""
+        if kw.get("covered") or kw.get("missing"):
+            kw_line = (f"<div style='font-size:13px;color:#444'><b>Ad keywords in your CV:</b> {e(', '.join(kw.get('covered', [])) or '—')}"
+                       f"<br><b>Ad keywords not in your CV:</b> {e(', '.join(kw.get('missing', [])) or '—')}</div>")
+        cv_line = (f"<div style='color:#0d6e8a'>📎 Tailored CV ({e(m.get('cv_lang', 'en').upper())}) attached: {e(m['cv_file'])}"
                    f"{' — ' + e(m['emphasis']) if m.get('emphasis') else ''}</div>") if m.get("cv_file") else ""
         rows.append(f"""
 <div style="border:1px solid #d7e2e8;border-radius:8px;padding:12px 14px;margin:0 0 12px">
@@ -27,6 +33,7 @@ def build_html(matches: list[dict], health: list[dict], stats: dict, track_label
 </div>
   <div style="margin-top:4px"><b>Matches your:</b> {e(m.get('why', ''))}</div>
   <div><b>Gaps:</b> {e(m.get('gaps', ''))}</div>
+  {kw_line}
   {cv_line}
 </div>""")
     bad = [h for h in health if not h["ok"] or h["count"] == 0]
@@ -40,7 +47,9 @@ def build_html(matches: list[dict], health: list[dict], stats: dict, track_label
 {stats['new']} new · {stats['screened']} scored</div>
 {body}
 <p style="color:#666;font-size:12px">Tailored CVs only reorder bullets and skills from your master CV
-(cv/master_cv.yaml) and pick one of your summary variants — nothing is reworded or added.</p>
+(cv/master_cv.yaml, cv/master_cv.de.yaml for German ads) and pick one of your summary variants — nothing is reworded or added.
+"Not in your CV" keywords are for you to judge: mention them in a cover letter only if they are true.</p>
+{('<h3 style="color:#a33">Style check</h3><ul style="font-size:12px;color:#555">' + ''.join(f'<li>{e(w)}</li>' for w in warnings) + '</ul>') if warnings else ''}
 {('<h3 style="color:#a33">Sources to check</h3><ul style="font-size:12px;color:#555">' + health_html + '</ul>') if bad else ''}
 </div>"""
 

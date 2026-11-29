@@ -12,12 +12,15 @@ def safe_name(s: str, n: int = 40) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "-", s).strip("-")[:n] or "job"
 
 
-def render_pdf(cv: dict, out_path: Path) -> Path:
+def render_pdf(cv: dict, out_path: Path, layout: str = "two-column") -> int:
+    """Write the CV as a text-based PDF (readable by ATS scanners). Returns the number of pages."""
     from weasyprint import HTML
     env = Environment(loader=FileSystemLoader(ROOT / "cv"), autoescape=select_autoescape())
-    if "summary" not in cv:
-        cv = {**cv, "summary": cv["summaries"]["default"]}
-    html = env.get_template("template.html.j2").render(cv=cv)
+    cv = dict(cv)
+    cv.setdefault("summary", (cv.get("summaries") or {}).get("default", ""))
+    cv.setdefault("headline", (cv.get("headlines") or {}).get("default", ""))
+    html = env.get_template("template.html.j2").render(cv=cv, layout=layout)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    HTML(string=html).write_pdf(out_path)
-    return out_path
+    doc = HTML(string=html).render()
+    doc.write_pdf(out_path)
+    return len(doc.pages)
