@@ -40,6 +40,75 @@ class Job:
         return d
 
 
+MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+MONTHS.update({"mär": 3, "mai": 5, "okt": 10, "dez": 12, "juni": 6, "juli": 7})
+OLD_PHRASES = re.compile(r"last quarter|letztes quartal|dernier trimestre|ultimo trimestre|last month|letzter monat|"
+                         r"\b([2-9]|1[0-2])\+? ?months? ago|vor ([2-9]|1[0-2]) monaten|\b[3-9]\d\+? days? ago|"
+                         r"vor [3-9]\d tagen|30\+ days? ago|\b\d+ years? ago", re.I)
+DATE_LABEL = re.compile(r"(published|publication date|posted|date posted|veröffentlicht|publiziert|online seit|"
+                        r"publié|date de publication)\W{0,3}\s*(.{4,25})", re.I)
+
+
+def _parse_date(text: str):
+    import datetime as dt
+    t = text.strip().lower()
+    for rx, order in ((r"(\d{4})-(\d{1,2})-(\d{1,2})", "ymd"), (r"(\d{1,2})[./](\d{1,2})[./](\d{4})", "dmy")):
+        m = re.search(rx, t)
+        if m:
+            a, b, c = map(int, m.groups())
+            y, mo, d = (a, b, c) if order == "ymd" else (c, b, a)
+            try:
+                return dt.date(y, mo, d)
+            except ValueError:
+                return None
+    m = re.search(r"(\d{1,2})\.?\s+([a-zä]{3,9})\.?\s+(\d{4})", t) or re.search(r"([a-zä]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})", t)
+    if m:
+        g = m.groups()
+        day, mon, year = (g[0], g[1], g[2]) if g[0].isdigit() else (g[1], g[0], g[2])
+        mo = MONTHS.get(mon[:4]) or MONTHS.get(mon[:3])
+        if mo:
+            try:
+                return dt.date(int(year), mo, int(day))
+            except ValueError:
+                return None
+    return None
+
+
+def posting_age_days(job) -> int | None:
+    """Best guess of how old a posting is, from its date field or phrases like 'Last quarter'. None = unknown."""
+    import datetime as dt
+    today = dt.date.today()
+    if job.posted:
+        d = _parse_date(job.posted[:10]) or _parse_date(job.posted)
+        if d:
+            return (today - d).days
+    text = f"{job.title} {job.description[:3000]}"
+    if OLD_PHRASES.search(text):
+        return 999
+    m = DATE_LABEL.search(text)
+    if m:
+        d = _parse_date(m.group(2))
+        if d:
+            return (today - d).days
+    return None
+
+
+JUNK = re.compile(r"\b(last quarter|last month|yesterday|today|new|neu|is this job relevant to you\?|"
+                  r"place of work\s*:.*|workload\s*:.*|arbeitsort\s*:.*|pensum\s*:.*)", re.I)
+
+
+def clean_title(a_tag) -> str:
+    """Job boards wrap whole cards in the link; prefer the heading inside it and drop card noise."""
+    for sel in ("h1", "h2", "h3", "h4", "[class*=title]", "[class*=Title]", "strong"):
+        el = a_tag.select_one(sel)
+        if el:
+            t = re.sub(r"\s+", " ", el.get_text(" ")).strip()
+            if 4 <= len(t) <= 140:
+                return t
+    t = re.sub(r"\s+", " ", a_tag.get_text(" ")).strip()
+    return re.sub(r"\s{2,}", " ", JUNK.sub(" ", t)).strip(" -·|")
+
+
 def strip_html(s: str) -> str:
     if not s:
         return ""
@@ -204,7 +273,7 @@ def _links_to_jobs(page_html: str, url: str, company: str, location: str, link_p
     pat = re.compile(link_pattern, re.I) if link_pattern else None
     out, seen = [], set()
     for a in soup.find_all("a", href=True):
-        title = re.sub(r"\s+", " ", a.get_text(" ")).strip()
+        title = clean_title(a)
         href = urljoin(url, a["href"])
         if href in seen or not (6 <= len(title) <= 140) or NAVWORDS.match(title) or href.startswith(("mailto:", "tel:")):
             continue
@@ -216,7 +285,7 @@ def _links_to_jobs(page_html: str, url: str, company: str, location: str, link_p
         seen.add(href)
         # nearby text often holds the location / short description
         ctx = a.find_parent(["li", "tr", "article", "div"])
-        ctx_text = re.sub(r"\s+", " ", ctx.get_text(" ")).strip()[:400] if ctx else ""
+        ctx_text = re.sub(r"\s+", " ", (ctx or a).get_text(" ")).strip()[:500]
         out.append(Job(source="page", company=company, title=title, location=location,
                        url=href, description=ctx_text if ctx_text != title else ""))
     return out

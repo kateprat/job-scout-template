@@ -105,6 +105,15 @@ def run(args) -> None:
     candidates = candidates[: mcfg["max_screen_per_run"]]
     for j, _ in candidates:
         sources.enrich(j)
+    fresh = []
+    for j, meta in candidates:
+        age = sources.posting_age_days(j)
+        if age is not None and age > mcfg["max_days_old"]:
+            seen[j.uid] = {"date": today, "t": j.title[:60], "s": None, "old": age}
+            continue
+        fresh.append((j, meta))
+    log.info("dropped %d postings older than %d days", len(candidates) - len(fresh), mcfg["max_days_old"])
+    candidates = fresh
     log.info("%d new, %d pass prefilter", len(new), len(candidates))
 
     # 3. rule-based scoring
@@ -170,7 +179,7 @@ def run(args) -> None:
     (run_dir / "digest.html").write_text(html_body, encoding="utf-8")
     (run_dir / "matches.json").write_text(json.dumps({"stats": stats, "matches": matches, "health": health},
                                                      indent=1, ensure_ascii=False))
-    report = ROOT / "reports" / f"{today}.md"
+    report = (OUT / "report.md") if args.ignore_seen else ROOT / "reports" / f"{today}.md"
     report.parent.mkdir(exist_ok=True)
     report.write_text(f"# Job Scout {today}\n\n" + "\n".join(
         f"- **{m['score']}** [{m['title']}]({m['url']}) — {m['company']}, {m['location']} ({m['track']}, chance {m['chance']})"

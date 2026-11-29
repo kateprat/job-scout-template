@@ -26,16 +26,30 @@ class Places:
         return bool(self.city.search(loc) or self.country.search(loc))
 
 
-def _hits(text: str, kws: list[str]) -> int:
-    t = f" {text.lower()} "
-    return sum(1 for k in kws if k.lower() in t)
+_RX: dict[str, re.Pattern] = {}
+
+
+def _kw_rx(kw: str, whole: bool = False) -> re.Pattern:
+    """Keywords match at the start of a word ("forecast" -> "forecasting"); short ones (<= 4 letters,
+    e.g. "sea", "ship", "reef") must be the whole word, optionally plural ("sea" never matches "research")."""
+    k = kw.strip().lower()
+    key = f"{k}|{whole}"
+    if key not in _RX:
+        end = r"(?:s|es)?(?![a-zäöü])" if (whole or len(k) <= 4) else ""
+        _RX[key] = re.compile(r"(?<![a-zäöü0-9])" + re.escape(k) + end)
+    return _RX[key]
+
+
+def _hits(text: str, kws: list[str], whole: bool = False) -> int:
+    t = text.lower()
+    return sum(1 for k in kws if k.strip() and _kw_rx(k, whole).search(t))
 
 
 def classify(job, profile: dict, places: Places | None = None) -> dict | None:
     """Return {'track': name, 'kw_score': n} for the best-fitting track, or None to drop the job."""
     places = places or Places(profile)
-    title = f" {job.title.lower()} "
-    if any(x.strip() and x.lower() in title for x in profile.get("exclude_title_keywords", [])):
+    # excluded words must match whole words: "intern" must not drop "International ..." or "Internal ..."
+    if _hits(job.title, profile.get("exclude_title_keywords", []), whole=True):
         return None
     text = f"{job.title} {job.description}"
     best = None

@@ -172,3 +172,33 @@ def test_alerts_readonly_and_remembered(monkeypatch, tmp_path):
     assert not any(c[0] == "fetch" and c[1] == b"2" and "BODY.PEEK[]" in c[2] for c in calls)  # personal mail never opened
     alerts.save_processed()
     assert alerts.fetch_alerts() == []  # remembered: not processed twice
+
+
+def test_whole_word_keywords():
+    prof = {**PROFILE, "exclude_title_keywords": ["intern", "doctoral", "sales"]}
+    research = Job("t", "ETH", "Research Scientist in Geotechnical Engineering", "Zurich", "u", "research machine learning")
+    sea = Job("t", "NOC", "Data Scientist, North Sea observations", "Southampton, UK", "u", "sea ocean data python")
+    m = prefilter.classify(research, prof)
+    assert m is None or m["track"] != "ocean"
+    assert prefilter.classify(sea, prof)["track"] == "ocean"
+    assert prefilter.classify(Job("t", "A", "International Data Scientist", "Zürich", "u", "python"), prof) is not None
+    assert prefilter.classify(Job("t", "A", "Data Science Intern", "Zürich", "u", "python"), prof) is None
+    assert prefilter.classify(Job("t", "A", "Doctoral Student in Machine Learning", "Zürich", "u", "ml"), prof) is None
+
+
+def test_posting_age_and_titles():
+    from bs4 import BeautifulSoup
+    old = Job("page", "jobs.ch", "Advanced Data Engineer", "Zurich", "u", "Last quarter Place of work : Schlieren")
+    dated = Job("page", "X", "Data Scientist", "Zurich", "u", "Publication date: 03 July 2026. We are hiring.")
+    fresh = Job("remotive", "Y", "Data Scientist", "Remote", "u", "python", posted=dt.date.today().isoformat())
+    unknown = Job("page", "Z", "Data Scientist", "Zurich", "u", "python")
+    assert sources.posting_age_days(old) > 100
+    assert sources.posting_age_days(dated) > 21
+    assert sources.posting_age_days(fresh) == 0
+    assert sources.posting_age_days(unknown) is None
+    a = BeautifulSoup('<a href="/x"><span>Last quarter</span><h2>Advanced Data Engineer</h2>'
+                      '<p>Place of work : Schlieren</p><p>Is this job relevant to you?</p></a>', "html.parser").a
+    assert sources.clean_title(a) == "Advanced Data Engineer"
+    b = BeautifulSoup('<a href="/y">Last quarter (Junior) ML Engineer Place of work : Zurich Workload : 100%</a>',
+                      "html.parser").a
+    assert sources.clean_title(b) == "(Junior) ML Engineer"
