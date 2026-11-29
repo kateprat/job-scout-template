@@ -22,7 +22,7 @@ def build_html(matches: list[dict], health: list[dict], stats: dict, track_label
         if kw.get("covered") or kw.get("missing"):
             kw_line = (f"<div style='font-size:13px;color:#444'><b>Ad keywords in your CV:</b> {e(', '.join(kw.get('covered', [])) or '—')}"
                        f"<br><b>Ad keywords not in your CV:</b> {e(', '.join(kw.get('missing', [])) or '—')}</div>")
-        cv_line = (f"<div style='color:#0d6e8a'>📎 Tailored CV ({e(m.get('cv_lang', 'en').upper())}) attached: {e(m['cv_file'])}"
+        cv_line = (f"<div style='color:#0d6e8a'>📎 Tailored CV ({e(m.get('cv_lang', 'en').upper())}) attached as PDF + Word: {e(m['cv_file'])}"
                    f"{' — ' + e(m['emphasis']) if m.get('emphasis') else ''}</div>") if m.get("cv_file") else ""
         rows.append(f"""
 <div style="border:1px solid #d7e2e8;border-radius:8px;padding:12px 14px;margin:0 0 12px">
@@ -63,8 +63,10 @@ def send(subject: str, html_body: str, attachments: list[Path]) -> None:
     msg["Subject"], msg["From"], msg["To"] = subject, user, to
     msg.set_content("Your job scout digest is in the HTML part of this email.")
     msg.add_alternative(html_body, subtype="html")
+    docx_type = ("application", "vnd.openxmlformats-officedocument.wordprocessingml.document")
     for p in attachments:
-        msg.add_attachment(p.read_bytes(), maintype="application", subtype="pdf", filename=p.name)
+        maintype, subtype = docx_type if p.suffix == ".docx" else ("application", "pdf")
+        msg.add_attachment(p.read_bytes(), maintype=maintype, subtype=subtype, filename=p.name)
     with smtplib.SMTP_SSL(host, port, context=ssl.create_default_context()) as s:
         s.login(user, pw)
         s.send_message(msg)

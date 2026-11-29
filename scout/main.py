@@ -16,7 +16,7 @@ import re
 
 import yaml
 
-from . import mailer, prefilter, render, scoring, sources, tailor
+from . import docx_cv, mailer, prefilter, render, scoring, sources, tailor
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "output"
@@ -135,6 +135,8 @@ def run(args) -> None:
                 if pages <= 1 or "reserve items shown" not in emphasis:
                     break
             attachments.append(run_dir / f"{stem}.pdf")
+            if cv_cfg.get("attach_docx", True):
+                attachments.append(docx_cv.render_docx(tcv, run_dir / f"{stem}.docx", photo))
             if cv_cfg.get("ats_variant"):
                 render.render_pdf(tcv, run_dir / f"{stem}_ATS.pdf", "one-column", photo)
                 attachments.append(run_dir / f"{stem}_ATS.pdf")
@@ -151,6 +153,7 @@ def run(args) -> None:
         try:
             render.render_pdf(c, run_dir / f"CV_base_{lang}.pdf", layout)
             render.render_pdf(c, run_dir / f"CV_base_{lang}_ATS.pdf", "one-column")
+            docx_cv.render_docx(c, run_dir / f"CV_base_{lang}.docx")
         except Exception as e:  # noqa: BLE001
             log.error("base CV (%s) failed: %s", lang, e)
     warnings = style_warnings(list(cvs.values()), profile)
@@ -174,6 +177,8 @@ def run(args) -> None:
 
     if not args.ignore_seen:
         save_seen(seen)
+        from . import alerts
+        alerts.save_processed()
     if args.dry_run:
         log.info("dry run — digest at %s", run_dir / "digest.html")
         return

@@ -22,8 +22,9 @@
 # Tip: to add a company, open its careers page; if the URL contains greenhouse / lever / ashby /
 # smartrecruiters / myworkdayjobs, use that type, otherwise use `page` with the URL.
 
-# Job-alert emails (Indeed, Glassdoor, LinkedIn, jobs.ch, jobup.ch) read from a dedicated Gmail
-# account that only receives job alerts. Uses SMTP_USER / SMTP_PASSWORD (or ALERTS_USER / ALERTS_PASSWORD).
+# Job-alert emails (Indeed, Glassdoor, LinkedIn, jobs.ch, jobup.ch) read from the dedicated scout Gmail.
+# Only job-site emails are opened, the mailbox is opened read-only (nothing is marked as read), and handled
+# alerts are remembered in data/alerts_seen.json. Uses SMTP_USER / SMTP_PASSWORD (or ALERTS_USER / ALERTS_PASSWORD).
 alert_emails: true
 
 adzuna:

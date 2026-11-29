@@ -1,22 +1,46 @@
 """Read job-alert emails (Indeed, Glassdoor, LinkedIn, jobs.ch, ...) from a DEDICATED mailbox.
 
 Use a separate Gmail account that only receives job alerts — the scout never touches your
-personal inbox. Processed alert emails are marked as read.
+personal inbox. It opens only emails from job sites, changes nothing in the mailbox (nothing is
+marked as read), and remembers which alerts it has handled in data/alerts_seen.json in the repo.
+Several scouts (e.g. yours and your sister's) can therefore share one mailbox.
 """
 from __future__ import annotations
 
+import datetime as dt
 import email
 import imaplib
+import json
 import logging
 import os
 import re
 from email.header import decode_header, make_header
+from pathlib import Path
 
 from bs4 import BeautifulSoup
 
 from .sources import Job
 
 log = logging.getLogger(__name__)
+STATE = Path(__file__).resolve().parent.parent / "data" / "alerts_seen.json"
+LOOKBACK_DAYS = 14
+_pending: dict[str, str] = {}  # alerts handled in this run; saved by save_processed() at the end of a run
+
+
+def _load_state() -> dict:
+    return json.loads(STATE.read_text()) if STATE.exists() else {}
+
+
+def save_processed(keep_days: int = 60) -> None:
+    """Record this run's handled alert emails (called after the run succeeded)."""
+    if not _pending:
+        return
+    state = {**_load_state(), **_pending}
+    cutoff = (dt.date.today() - dt.timedelta(days=keep_days)).isoformat()
+    state = {k: v for k, v in state.items() if v >= cutoff}
+    STATE.parent.mkdir(exist_ok=True)
+    STATE.write_text(json.dumps(state, indent=0, sort_keys=True))
+    _pending.clear()
 
 # sender domain -> (site name, regex a job link must match)
 SITES = {
@@ -57,24 +81,31 @@ def parse_alert(html: str, site: str, link_rx: re.Pattern) -> list[Job]:
     return out
 
 
-def fetch_alerts(mark_read: bool = True) -> list[Job]:
+def fetch_alerts() -> list[Job]:
     user = (os.environ.get("ALERTS_USER") or os.environ.get("SMTP_USER") or "").strip()
     pw = (os.environ.get("ALERTS_PASSWORD") or os.environ.get("SMTP_PASSWORD") or "").strip()
     if not (user and pw):
         raise RuntimeError("no mailbox credentials set")
     host = os.environ.get("IMAP_HOST", "imap.gmail.com")
+    done = _load_state()
+    since = (dt.date.today() - dt.timedelta(days=LOOKBACK_DAYS)).strftime("%d-%b-%Y")
     jobs = []
     with imaplib.IMAP4_SSL(host) as M:
         M.login(user, pw)
-        M.select("INBOX")
-        _, data = M.search(None, "UNSEEN")
+        M.select("INBOX", readonly=True)  # read-only: nothing in the mailbox changes
+        _, data = M.search(None, "SINCE", since)
         for num in data[0].split():
-            _, msg_data = M.fetch(num, "(BODY.PEEK[])")
-            msg = email.message_from_bytes(msg_data[0][1])
-            sender = str(make_header(decode_header(msg.get("From", ""))))
+            _, hdr = M.fetch(num, "(BODY.PEEK[HEADER.FIELDS (FROM MESSAGE-ID)])")
+            head = email.message_from_bytes(hdr[0][1])
+            sender = str(make_header(decode_header(head.get("From", ""))))
             site = _site(sender)
             if not site:
-                continue  # not a job alert — leave it untouched and unread
+                continue  # not a job alert: never opened
+            msg_id = (head.get("Message-ID") or f"{sender}-{num.decode()}").strip()
+            if msg_id in done or msg_id in _pending:
+                continue
+            _, msg_data = M.fetch(num, "(BODY.PEEK[])")
+            msg = email.message_from_bytes(msg_data[0][1])
             html = ""
             for part in msg.walk():
                 if part.get_content_type() == "text/html":
@@ -82,6 +113,5 @@ def fetch_alerts(mark_read: bool = True) -> list[Job]:
             found = parse_alert(html, *site)
             log.info("%s alert: %d jobs", site[0], len(found))
             jobs += found
-            if mark_read:
-                M.store(num, "+FLAGS", "\\Seen")
+            _pending[msg_id] = dt.date.today().isoformat()
     return jobs

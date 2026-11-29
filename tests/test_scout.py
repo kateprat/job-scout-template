@@ -86,6 +86,7 @@ def test_end_to_end(tmp_path, monkeypatch):
     res = json.loads((out / "matches.json").read_text())
     assert len(res["matches"]) == 1 and res["matches"][0]["cv_file"].endswith(".pdf")
     assert (out / res["matches"][0]["cv_file"]).stat().st_size > 5000
+    assert (out / res["matches"][0]["cv_file"].replace(".pdf", ".docx")).exists()
 
 
 def test_alert_parser():
@@ -139,3 +140,35 @@ def test_photo_rules():
     assert scout_main.wants_photo(ch, PROFILE)
     assert not scout_main.wants_photo(uk, PROFILE)
     assert not scout_main.wants_photo(anon, PROFILE)
+
+
+def test_alerts_readonly_and_remembered(monkeypatch, tmp_path):
+    from scout import alerts
+    html = '<a href="https://ch.indeed.com/rc/clk?jk=1">Data Scientist (80-100%)</a><br>Acme - Zürich'
+    raw = (b"From: Indeed <alert@indeed.com>\r\nMessage-ID: <a1@indeed>\r\nContent-Type: text/html\r\n\r\n"
+           + html.encode())
+    other = b"From: Friend <x@example.com>\r\nMessage-ID: <p1@x>\r\nContent-Type: text/plain\r\n\r\nhi"
+    calls = []
+
+    class FakeIMAP:
+        def __init__(self, host): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def login(self, u, p): pass
+        def select(self, box, readonly=False): calls.append(("select", readonly))
+        def search(self, *a): return "OK", [b"1 2"]
+        def fetch(self, num, what):
+            calls.append(("fetch", num, what))
+            return "OK", [(b"", raw if num == b"1" else other)]
+        def store(self, *a): calls.append(("store",))  # must never be called
+
+    monkeypatch.setattr(alerts.imaplib, "IMAP4_SSL", FakeIMAP)
+    monkeypatch.setattr(alerts, "STATE", tmp_path / "alerts_seen.json")
+    monkeypatch.setenv("SMTP_USER", "scout@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "pw")
+    jobs = alerts.fetch_alerts()
+    assert [j.title for j in jobs] == ["Data Scientist (80-100%)"]
+    assert ("select", True) in calls and ("store",) not in calls
+    assert not any(c[0] == "fetch" and c[1] == b"2" and "BODY.PEEK[]" in c[2] for c in calls)  # personal mail never opened
+    alerts.save_processed()
+    assert alerts.fetch_alerts() == []  # remembered: not processed twice

@@ -113,6 +113,7 @@ skill_terms:
 # CV output
 cv:
   layout: two-column     # your design; "one-column" = plain layout that every ATS scanner reads in order
+  attach_docx: true      # also attach an editable Word (.docx) version of each tailored CV
   ats_variant: false     # true = also attach a one-column copy of each tailored CV (for big company portals)
   # Photo is left out when the ad asks for none, or for jobs in these places (photos not customary there):
   no_photo_locations: "united kingdom|\\buk\\b|england|scotland|wales|ireland|united states|\\busa?\\b|canada|australia|new zealand|adzuna:(gb|us|ca|au|nz)"
