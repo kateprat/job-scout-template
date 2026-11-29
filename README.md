@@ -68,4 +68,4 @@ for daily (`"43 5 * * *"`) or weekly (`"43 5 * * 1"`).
 
 ---
 
-Created with help of Claude.
+Created with help of AI.
