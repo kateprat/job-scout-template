@@ -2,14 +2,16 @@
 <!DOCTYPE html>
 <html lang="{{ cv.language or 'en' }}"><head><meta charset="utf-8"><title>{{ cv.name }} — CV</title>
 <style>
-  @page { size: A4; margin: 0; }
+  @page { size: A4; margin: 12mm 0 12mm 0;
+          background: linear-gradient(to right, #eef3f6 64mm, #ffffff 64mm); }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Inter", "DejaVu Sans", "Liberation Sans", Arial, sans-serif;
          font-size: 9.6pt; line-height: 1.38; color: #1d2733; }
   a { color: inherit; text-decoration: none; }
-  .page { display: flex; min-height: 297mm; }
-  aside { width: 64mm; background: #eef3f6; padding: 14mm 7mm 12mm 11mm; }
-  main  { flex: 1; padding: 16mm 13mm 12mm 9mm; }
+  .page { display: block; }
+  /* sidebar + main column that continue onto page 2 if needed */
+  aside { float: left; width: 64mm; padding: 2mm 7mm 0 11mm; }
+  main  { margin-left: 64mm; padding: 4mm 13mm 0 9mm; }
   .photo { display: block; width: 34mm; height: 34mm; border-radius: 50%; object-fit: cover; margin: 0 0 7mm 4mm; }
   .photo-one { float: right; width: 24mm; height: 24mm; border-radius: 50%; object-fit: cover; margin: 0 0 2mm 4mm; }
   h1 { font-size: 21pt; margin: 0 0 1mm; color: #0d3b52; font-weight: 700; }
@@ -29,6 +31,8 @@
   .note { color: #3d5a6c; font-size: 9pt; }
   /* one-column (ATS-safe) layout: everything in one reading order, no sidebar */
   .one .page { display: block; }
+  .one aside { float: none; }
+  .one main { margin-left: 0; }
   body.one { font-size: 9pt; line-height: 1.27; }
   .one main { padding: 10mm 15mm 0; }
   .one .headline { margin-bottom: 1.5mm; }
@@ -44,6 +48,7 @@
   .one aside ul li { display: inline; }
   .one aside ul li:not(:last-child)::after { content: " · "; }
 </style></head>
+{% if layout == 'one-column' %}<style>@page { background: #ffffff; }</style>{% endif %}
 <body class="{{ 'one' if layout == 'one-column' else '' }}"><div class="page">
 {%- macro sidebar(with_contact=True) %}
 <aside>
@@ -61,8 +66,8 @@
   {% endfor %}
   <h2>{{ L.languages or 'Languages' }}</h2>
   <ul>{% for l in cv.languages %}<li>{{ l }}</li>{% endfor %}</ul>
-  <h2>{{ L.interests or 'Interests' }}</h2>
-  <p>{{ cv.interests | join(', ') }}</p>
+  {% if cv.interests %}<h2>{{ L.interests or 'Interests' }}</h2>
+  <p>{{ cv.interests | join(', ') }}</p>{% endif %}
 </aside>
 {%- endmacro %}
 {% if layout != 'one-column' %}{{ sidebar() }}{% endif %}

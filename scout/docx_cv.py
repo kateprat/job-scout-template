@@ -188,8 +188,9 @@ def render_docx(cv: dict, out_path: Path, with_photo: bool = True) -> Path:
     side_head(L.get("languages", "Languages"))
     for lang in cv["languages"]:
         _p(side, lang, 8.4, after=1.5)
-    side_head(L.get("interests", "Interests"))
-    _p(side, ", ".join(cv["interests"]), 8.4, after=0)
+    if cv.get("interests"):
+        side_head(L.get("interests", "Interests"))
+        _p(side, ", ".join(cv["interests"]), 8.4, after=0)
 
     # ---- main column
     p = main.paragraphs[0]
