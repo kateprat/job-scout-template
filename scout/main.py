@@ -151,7 +151,7 @@ def run(args) -> None:
                 tcv, emphasis = tailor.tailor(m["_job"], m, base, profile, drop_optional=drop)
                 photo = wants_photo(m["_job"], profile)
                 pages = render.render_pdf(tcv, run_dir / f"{stem}.pdf", layout, photo, tpl)
-                if pages <= 1 or "reserve items shown" not in emphasis:
+                if pages <= cv_cfg.get("max_pages", 1) or "reserve items shown" not in emphasis:
                     break
             attachments.append(run_dir / f"{stem}.pdf")
             if cv_cfg.get("attach_docx", True):
@@ -162,8 +162,8 @@ def run(args) -> None:
             m["cv_file"], m["emphasis"], m["cv_lang"] = f"{stem}.pdf", emphasis, base.get("language", "en")
             if not photo:
                 m["emphasis"] += " · without photo (ad or country)"
-            if pages > 1:
-                m["emphasis"] += " · NOTE: runs over one page"
+            if pages > cv_cfg.get("max_pages", 1):
+                m["emphasis"] += f" · NOTE: runs over {cv_cfg.get('max_pages', 1)} page(s)"
         except Exception as e:  # noqa: BLE001
             log.error("tailoring failed for %s: %s", m["title"], e)
 

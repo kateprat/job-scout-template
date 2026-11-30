@@ -128,8 +128,9 @@ def test_real_cvs_render_one_page_and_pass_style(tmp_path):
         if not p.exists():
             continue
         c = yaml.safe_load(p.read_text())
-        assert render.render_pdf(c, tmp_path / f"{f}.pdf") == 1
-        assert render.render_pdf(c, tmp_path / f"{f}_ats.pdf", "one-column") <= 2
+        max_pages = real_profile.get("cv", {}).get("max_pages", 1)
+        assert render.render_pdf(c, tmp_path / f"{f}.pdf") <= max_pages
+        assert render.render_pdf(c, tmp_path / f"{f}_ats.pdf", "one-column") <= max_pages + 1
         assert scout_main.style_warnings([c], real_profile) == []
 
 
