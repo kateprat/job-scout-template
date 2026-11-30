@@ -11,7 +11,7 @@ or paid API.
 2. **Filter**: keywords and location rules per search track; postings already seen are skipped
 3. **Score 0–100**: your skills found in the posting, title fit, similarity to your CV, and location, minus points for titles above your `seniority`, "PhD required", many years asked, other required languages, visa, and a workload (%) outside your range
 4. **Tailor**: your CV bullets and skills are reordered by relevance and a matching summary is picked. Reserve bullets/skills (`optional: true`) appear only when the posting is about them, and are dropped again if the CV runs over one page. German postings use `cv/master_cv.de.yaml` if you have one. The photo is left out when the ad or country asks for none. Nothing is reworded or added
-5. **Email**: HTML digest with which of the posting's keywords your CV covers and which it's missing, plus per match a tailored CV as PDF, editable Word (.docx) and a plain one-column ATS PDF
+5. **Email**: HTML digest with which of the posting's keywords your CV covers and which it's missing, plus per match a tailored CV as PDF, editable Word (.docx), and with `cv.ats_variant: true` also a plain one-column ATS PDF
 
 ## Set it up for yourself (about 30 minutes)
 
