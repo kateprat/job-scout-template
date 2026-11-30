@@ -9,9 +9,9 @@ or paid API.
 
 1. **Collect**: Adzuna job search, Remotive, RSS feeds, company portals (Greenhouse, Lever, Ashby, SmartRecruiters, Workday), careers pages scanned like a feed, and job-alert emails → `config/sources.yaml`
 2. **Filter**: keywords and location rules per search track; postings already seen are skipped
-3. **Score 0–100**: your skills found in the posting, title fit, similarity to your CV, and location, minus points for very senior titles, "PhD required", many years asked, other required languages, and visa
-4. **Tailor**: your CV bullets and skills are reordered by relevance and a matching summary is picked. Nothing is reworded or added
-5. **Email**: HTML digest + tailored CV PDFs
+3. **Score 0–100**: your skills found in the posting, title fit, similarity to your CV, and location, minus points for titles above your `seniority`, "PhD required", many years asked, other required languages, visa, and a workload (%) outside your range
+4. **Tailor**: your CV bullets and skills are reordered by relevance and a matching summary is picked. Reserve bullets/skills (`optional: true`) appear only when the posting is about them, and are dropped again if the CV runs over one page. German postings use `cv/master_cv.de.yaml` if you have one. The photo is left out when the ad or country asks for none. Nothing is reworded or added
+5. **Email**: HTML digest with which of the posting's keywords your CV covers and which it's missing, plus per match a tailored CV as PDF, editable Word (.docx) and a plain one-column ATS PDF
 
 ## Set it up for yourself (about 30 minutes)
 
@@ -41,6 +41,9 @@ Only true facts: the tailored CVs only reorder what is in this file.
   - `summary_variant` (optional): which summary from your CV to use
 - `skill_terms`: your skills and how much each counts (1–3)
 - `exclude_title_keywords`: titles you never want
+- `seniority`: `junior`, `mid` or `senior`, which decides which titles lose points
+- `workload` (optional): e.g. `{min: 80, max: 100}` for the % you want
+- `cv`: photo rules and whether to attach .docx files
 - `matching.min_score`: raise it for fewer but better matches
 
 ### 4. Choose where to look: `config/sources.yaml`
@@ -64,6 +67,7 @@ Adjust the Adzuna countries and search words, and add the career pages of compan
 ### 6. Run it
 **Actions → Job Scout → Run workflow** (tick *Dry run* for a test; results are a download on the run page).
 Tick **Forget already-sent jobs** to get earlier jobs emailed again (e.g. after improving your CV).
+Set **Max tailored CVs** to limit how many CVs one run makes.
 After that it runs automatically every Tuesday, Friday and Saturday. Change `cron` in `.github/workflows/scout.yml`
 for daily (`"43 5 * * *"`) or weekly (`"43 5 * * 1"`).
 
