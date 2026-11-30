@@ -141,7 +141,8 @@ def run(args) -> None:
     all_cv_text = [tailor.cv_text(c) for c in cvs.values()]
     for m in matches:
         m["keywords"] = tailor.keyword_report(m["_job"], all_cv_text, profile)
-    for m in [m for m in matches if m["score"] >= mcfg["tailor_min_score"]][: mcfg["max_tailor_per_run"]]:
+    to_tailor = [] if cv.get("draft") else [m for m in matches if m["score"] >= mcfg["tailor_min_score"]]
+    for m in to_tailor[: mcfg["max_tailor_per_run"]]:
         try:
             lang = posting_language(m["_job"])
             base = cvs.get(lang, cv)
@@ -175,6 +176,9 @@ def run(args) -> None:
         except Exception as e:  # noqa: BLE001
             log.error("base CV (%s) failed: %s", lang, e)
     warnings = style_warnings(list(cvs.values()), profile)
+    if cv.get("draft"):
+        warnings.insert(0, "Your CV (cv/master_cv.yaml) is still marked as a draft, so no tailored CVs were attached. "
+                           "Fill in the TODO fields and delete the line 'draft: true'.")
 
     # 5. report + email
     stats = {"collected": len(jobs), "new": len(new), "screened": len(scores),

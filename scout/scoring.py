@@ -29,6 +29,7 @@ def workload_range(text: str):
     return None
 
 
+EXEC = re.compile(r"\b(head of|director|vp|vice president|chief)\b", re.I)  # for senior people
 SENIOR_HARD = re.compile(r"\b(principal|head of|director|vp|vice president|chief|staff)\b", re.I)
 SENIOR_SOFT = re.compile(r"\b(senior|sr\.?|lead)\b", re.I)
 PHD_REQ = re.compile(r"(phd|ph\.d|doctorate|doktorat|promotion)[^.]{0,60}(required|essential|mandatory|erforderlich|"
@@ -114,7 +115,7 @@ class Scorer:
 
         pen = 0
         if self.level == "senior":
-            if SENIOR_HARD.search(job.title):
+            if EXEC.search(job.title):
                 pen += 8; gaps.append("head/lead role — check scope")
             if JUNIOR.search(job.title):
                 pen += 15; gaps.append("junior title")
