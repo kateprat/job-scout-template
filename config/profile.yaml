@@ -11,6 +11,12 @@ home:
   # Places you can work without a visa (used by tracks with location: anywhere)
   open_regions_pattern: "united kingdom|\\buk\\b|england|scotland|wales|ireland|germany|deutschland|france|spain|espa|portugal|italy|italia|netherlands|nederland|belgium|denmark|norway|sweden|finland|iceland|austria|greece|cyprus|malta|croatia|slovenia|poland|estonia|latvia|lithuania|monaco|europe|\\beu\\b|plymouth|southampton|kiel|bremen|hamburg|brest|marseille|toulouse|barcelona|lisbon|amsterdam|bergen|copenhagen|oslo|gothenburg|helsinki|aberdeen|edinburgh|liverpool|bristol|cambridge|oxford|london"
 
+# Your level: junior | mid | senior. Senior: "Senior"/"Lead" titles are not marked down, junior titles are.
+seniority: mid
+# Workload you want (Swiss ads state e.g. "80-100%"). Ads that allow it get a small bonus,
+# 100%-only ads are flagged "ask about ...". Delete these two lines if any workload is fine.
+# workload: {min: 80, max: 100}
+
 # Search tracks. location: home = home city, home country with remote/hybrid, or remote;
 #                 location: anywhere = worldwide (open_regions preferred, others flagged for visa).
 # require_title_match: the job TITLE must contain an include keyword.

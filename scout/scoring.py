@@ -11,6 +11,24 @@ from .prefilter import REMOTE, Places
 
 log = logging.getLogger(__name__)
 
+JUNIOR = re.compile(r"\b(junior|jr\.?|entry[- ]level|graduate|trainee|praktikant|berufseinsteiger)\b", re.I)
+PENSUM = re.compile(r"(\d{2,3})\s*%?\s*(?:-|–|bis|to)\s*(\d{2,3})\s*%|(\d{2,3})\s*%", re.I)
+
+
+def workload_range(text: str):
+    """Swiss-style workload in an ad ('80-100%', '60 – 80 %', '100%'). Returns (min, max) or None."""
+    for m in PENSUM.finditer(text or ""):
+        if m.group(3):
+            v = int(m.group(3))
+            if 20 <= v <= 100:
+                return v, v
+        else:
+            a, b = int(m.group(1)), int(m.group(2))
+            if 10 <= a <= b <= 100:
+                return a, b
+    return None
+
+
 SENIOR_HARD = re.compile(r"\b(principal|head of|director|vp|vice president|chief|staff)\b", re.I)
 SENIOR_SOFT = re.compile(r"\b(senior|sr\.?|lead)\b", re.I)
 PHD_REQ = re.compile(r"(phd|ph\.d|doctorate|doktorat|promotion)[^.]{0,60}(required|essential|mandatory|erforderlich|"
@@ -31,6 +49,10 @@ class Scorer:
         self.places = Places(profile)
         self.years_soft = profile.get("matching", {}).get("years_soft", 5)
         self.years_hard = profile.get("matching", {}).get("years_hard", 7)
+        # seniority: junior | mid (default) | senior  — senior titles aren't penalised for senior people
+        self.level = profile.get("seniority", "mid")
+        wl = profile.get("workload")  # e.g. {min: 80, max: 90}
+        self.workload = (wl["min"], wl["max"]) if wl else None
         self.terms = [(t, w, _term_re(t)) for t, w in profile["skill_terms"].items()]
         self.title_terms = {k: [_term_re(x) for x in v["title_terms"]] for k, v in profile["tracks"].items()}
         self.cv_text = " ".join(
@@ -91,10 +113,24 @@ class Scorer:
                 loc_pts = 8; gaps.append("outside your work-permit area — check visa")
 
         pen = 0
-        if SENIOR_HARD.search(job.title):
+        if self.level == "senior":
+            if SENIOR_HARD.search(job.title):
+                pen += 8; gaps.append("head/lead role — check scope")
+            if JUNIOR.search(job.title):
+                pen += 15; gaps.append("junior title")
+        elif SENIOR_HARD.search(job.title):
             pen += 25; gaps.append("very senior title")
         elif SENIOR_SOFT.search(job.title):
-            pen += 6; gaps.append("senior title")
+            pen += 6 if self.level == "mid" else 15; gaps.append("senior title")
+        if self.workload:
+            wr = workload_range(f"{job.title} {job.description[:2500]}")
+            lo, hi = self.workload
+            if wr and wr[0] <= hi and wr[1] >= lo:
+                loc_pts += 3  # small bonus: the ad allows the wanted workload
+            elif wr and wr[0] > hi:
+                pen += 4; gaps.append(f"{wr[0]}–{wr[1]}% only — ask about {lo}–{hi}%")
+            elif wr and wr[1] < lo:
+                pen += 10; gaps.append(f"only {wr[1]}%")
         if PHD_REQ.search(job.description):
             pen += 12; gaps.append("PhD required")
         yrs = [int(y) for y in YEARS_REQ.findall(job.description) if 0 < int(y) < 30]

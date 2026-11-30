@@ -202,3 +202,17 @@ def test_posting_age_and_titles():
     b = BeautifulSoup('<a href="/y">Last quarter (Junior) ML Engineer Place of work : Zurich Workload : 100%</a>',
                       "html.parser").a
     assert sources.clean_title(b) == "(Junior) ML Engineer"
+
+
+def test_workload_and_seniority():
+    from scout.scoring import workload_range
+    assert workload_range("Data Analyst (80-100%)") == (80, 100)
+    assert workload_range("Pensum 60 – 80 %") == (60, 80)
+    assert workload_range("100% position") == (100, 100)
+    prof = {**PROFILE, "seniority": "senior", "workload": {"min": 80, "max": 90}, "similarity": "tfidf"}
+    sc = scoring.Scorer(CV, prof)
+    flex = sc.score(Job("t", "A", "Senior Data Scientist (80-100%)", "Zürich", "u", GOOD), "tech")
+    full = sc.score(Job("t", "A", "Senior Data Scientist (100%)", "Zürich", "u", GOOD), "tech")
+    junior = sc.score(Job("t", "A", "Junior Data Scientist (80-100%)", "Zürich", "u", GOOD), "tech")
+    assert flex["score"] > full["score"] > junior["score"]
+    assert "ask about 80–90%" in full["gaps"] and "senior" not in flex["gaps"]
