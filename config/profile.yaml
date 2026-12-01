@@ -119,6 +119,7 @@ skill_terms:
 # CV output
 cv:
   max_pages: 1           # CV length limit (reserve items are dropped to stay within it)
+  # density: roomy       # more type and air, e.g. for a two-page CV (max_pages: 2)
   layout: two-column     # your design; "one-column" = plain layout that every ATS scanner reads in order
   attach_docx: true      # also attach an editable Word (.docx) version of each tailored CV
   ats_variant: false     # true = also attach a one-column copy of each tailored CV (for big company portals)

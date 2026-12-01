@@ -29,6 +29,18 @@
   .job ul { margin: 1mm 0 0; padding-left: 4mm; }
   .job li { margin-bottom: .7mm; }
   .note { color: #3d5a6c; font-size: 9pt; }
+  h2 { page-break-after: avoid; }
+  /* roomy: a bit more type and air for a CV that runs to two pages, so page 2 isn't half empty */
+  body.roomy { font-size: 9.9pt; line-height: 1.46; }
+  .roomy .summary { margin-bottom: 7mm; }
+  .roomy main h2 { margin: 7mm 0 2.5mm; }
+  .roomy main h2:first-of-type { margin-top: 0; }
+  .roomy .job { margin-bottom: 4.6mm; }
+  .roomy .job li { margin-bottom: 1mm; }
+  .roomy .note { margin-bottom: 1mm; }
+  .roomy main p.note { margin-bottom: 2.2mm; }
+  .roomy aside p, .roomy aside li { font-size: 8.6pt; margin-bottom: .5mm; }
+  .roomy aside h2 { margin: 4.5mm 0 1.5mm; }
   /* one-column (ATS-safe) layout: everything in one reading order, no sidebar */
   .one .page { display: block; }
   .one aside { float: none; }
@@ -49,7 +61,7 @@
   .one aside ul li:not(:last-child)::after { content: " · "; }
 </style></head>
 {% if layout == 'one-column' %}<style>@page { background: #ffffff; }</style>{% endif %}
-<body class="{{ 'one' if layout == 'one-column' else '' }}"><div class="page">
+<body class="{{ 'one' if layout == 'one-column' else (cv.density or '') }}"><div class="page">
 {%- macro sidebar(with_contact=True) %}
 <aside>
   {% if with_contact and cv.photo_src %}<img class="photo" src="{{ cv.photo_src }}" alt="">{% endif %}

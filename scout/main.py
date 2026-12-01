@@ -80,6 +80,9 @@ def run(args) -> None:
         return
     cv_cfg = profile.get("cv", {})
     layout = cv_cfg.get("layout", "two-column")
+    for c in cvs.values():  # e.g. density: roomy (more air for two-page CVs)
+        if cv_cfg.get("density"):
+            c.setdefault("density", cv_cfg["density"])
     tpl = cv_cfg.get("template", "template.html.j2")
     mcfg = profile["matching"]
     if args.max_tailor is not None:
