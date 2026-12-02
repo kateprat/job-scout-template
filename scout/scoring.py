@@ -55,6 +55,7 @@ class Scorer:
         wl = profile.get("workload")  # e.g. {min: 80, max: 90}
         self.workload = (wl["min"], wl["max"]) if wl else None
         self.terms = [(t, w, _term_re(t)) for t, w in profile["skill_terms"].items()]
+        self.hard_gaps = [(re.compile(p, re.I), label) for p, label in profile.get("hard_gaps", {}).items()]
         self.title_terms = {k: [_term_re(x) for x in v["title_terms"]] for k, v in profile["tracks"].items()}
         self.cv_text = " ".join(
             [b["text"] for e in cv["experience"] for b in e["bullets"]]
@@ -139,11 +140,14 @@ class Scorer:
             pen += 12 if max(yrs) >= self.years_hard else 6; gaps.append(f"asks {max(yrs)}+ years")
         if LANG_REQ.search(job.description):
             pen += 10; gaps.append("other language required (" + LANG_REQ.search(job.description).group(2) + ")")
+        for rx, label in self.hard_gaps:
+            if rx.search(job.description):
+                pen += 25; gaps.append(f"requires {label}")
         if len(job.description) < 200:
             gaps.append("little description — open the posting")
 
         score = round(max(0, min(100, skill_pts + title_pts + sim_pts + loc_pts - pen)))
-        major = any(g.startswith(("very senior", "PhD", "other language")) for g in gaps)
+        major = any(g.startswith(("very senior", "PhD", "other language", "requires")) for g in gaps)
         chance = "high" if score >= 75 and not major else "medium" if score >= 60 else "low"
         top = [t for t, _ in sorted(hits, key=lambda x: -x[1])][:8]
         return {"score": score, "chance": chance, "track": track, "location_ok": loc_pts > 0,

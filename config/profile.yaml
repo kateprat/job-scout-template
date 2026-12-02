@@ -147,6 +147,11 @@ exclude_title_keywords: [sales, account executive, accountant, accounts payable,
   marketing manager, nurse, driver, cashier, chef, warehouse, praktikum, internship, intern ,
   werkstudent, working student, phd student, doktorand, lehrling, apprentice, deckhand]
 
+# Ad phrases that mean a requirement you don't meet (regex: label). Each one costs 25 points
+# and blocks "chance: high". Example:
+# hard_gaps:
+#   "(msc|master|phd|degree)[^.]{0,40}(law|medicine)": "a law or medical degree"
+
 matching:
   min_score: 62          # 0–100; only jobs at/above this are emailed
   max_screen_per_run: 300 # cap on jobs scored per run

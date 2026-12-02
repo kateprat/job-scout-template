@@ -217,3 +217,12 @@ def test_workload_and_seniority():
     junior = sc.score(Job("t", "A", "Junior Data Scientist (80-100%)", "Zürich", "u", GOOD), "tech")
     assert flex["score"] > full["score"] > junior["score"]
     assert "ask about 80–90%" in full["gaps"] and "senior" not in flex["gaps"]
+
+
+def test_hard_gaps():
+    prof = dict(PROFILE, hard_gaps={"(msc|phd)[^.]{0,40}hydrolog": "a hydrology degree"})
+    sc = scoring.Scorer(CV, prof)
+    plain = sc.score(Job("t", "A", "Data Scientist", "Zürich", "u", GOOD), "tech")
+    gap = sc.score(Job("t", "A", "Data Scientist", "Zürich", "u", GOOD + " MSc or PhD in hydrology."), "tech")
+    assert gap["score"] <= plain["score"] - 20 and gap["chance"] != "high"
+    assert "requires a hydrology degree" in gap["gaps"]
