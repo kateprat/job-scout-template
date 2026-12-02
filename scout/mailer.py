@@ -6,6 +6,7 @@ import os
 import smtplib
 import ssl
 from email.message import EmailMessage
+from email.utils import formataddr
 from pathlib import Path
 
 CHANCE = {"high": "#1a7f4b", "medium": "#b7791f", "low": "#a33"}
@@ -60,7 +61,7 @@ def send(subject: str, html_body: str, attachments: list[Path]) -> None:
     host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
     port = int(os.environ.get("SMTP_PORT", "465"))
     msg = EmailMessage()
-    msg["Subject"], msg["From"], msg["To"] = subject, user, to
+    msg["Subject"], msg["From"], msg["To"] = subject, formataddr(("Job Scout", user)), to
     msg.set_content("Your job scout digest is in the HTML part of this email.")
     msg.add_alternative(html_body, subtype="html")
     docx_type = ("application", "vnd.openxmlformats-officedocument.wordprocessingml.document")
