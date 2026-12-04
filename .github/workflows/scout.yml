@@ -1,10 +1,12 @@
 name: Job Scout
 
 on:
-  # Automatic runs are off until you set your schedule: remove the # from the schedule lines
-  # and pick your times (UTC). GitHub sometimes skips or delays scheduled runs, so keep one or two
-  # later backup times: a backup only runs if no run succeeded in the last 20 hours.
-  # Example: Tue, Fri, Sat at 06:43 Zurich (winter) / 07:43 (summer), backups at 09:13 and 12:13.
+  # Automatic runs are off until you choose a schedule (see "7. Run it automatically" in the README).
+  # Option A, GitHub only: remove the # from the schedule lines and pick your times (UTC).
+  #   GitHub sometimes skips or delays scheduled runs, so the later times are backups: a scheduled
+  #   run only goes ahead if no run succeeded in the last 20 hours.
+  #   Example: Tue, Fri, Sat at 06:43 Zurich (winter) / 07:43 (summer), backups at 09:13 and 12:13.
+  # Option B, exact times: start the main run from cron-job.org and keep only the backup lines here.
   # schedule:
   #   - cron: "43 5 * * 2,5,6"
   #   - cron: "13 8 * * 2,5,6"

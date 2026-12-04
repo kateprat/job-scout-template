@@ -68,9 +68,30 @@ Adjust the Adzuna countries and search words, and add the career pages of compan
 **Actions → Job Scout → Run workflow** (tick *Dry run* for a test; results are a download on the run page).
 Tick **Forget already-sent jobs** to get earlier jobs emailed again (e.g. after improving your CV).
 Set **Max tailored CVs** to limit how many CVs one run makes.
-It doesn't run automatically until you set a schedule: in `.github/workflows/scout.yml`, remove the `#` in front of
-`schedule:` and `- cron:` and set your time, e.g. daily (`"43 5 * * *"`) or weekly on Mondays (`"43 5 * * 1"`).
-Times are in UTC (Zurich is UTC+1 in winter, UTC+2 in summer).
+
+### 7. Run it automatically (optional)
+Nothing runs on its own until you pick one of these. Without either, the scout only runs when you click *Run workflow*.
+
+**Option A, GitHub only (simplest).** In `.github/workflows/scout.yml`, remove the `#` in front of `schedule:` and the
+`- cron:` lines, and set your times, e.g. daily (`"43 5 * * *"`) or weekly on Mondays (`"43 5 * * 1"`).
+Times are in UTC (Zurich is UTC+1 in winter, UTC+2 in summer). GitHub sometimes starts scheduled runs late or skips
+them, so keep the later backup lines: a backup only runs if no run succeeded in the last 20 hours, so you never get
+two emails.
+
+**Option B, exact times (free, more reliable).** A free [cron-job.org](https://cron-job.org) account starts the run
+on time, in your own time zone:
+1. GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
+   Repository access: only your scout repo. Permissions: **Actions: Read and write**. Copy the token.
+2. On cron-job.org, set your time zone in Settings, then *Create cronjob*:
+   - URL: `https://api.github.com/repos/YOUR-USERNAME/YOUR-REPO/actions/workflows/scout.yml/dispatches`
+   - Schedule: *Custom*, your weekdays and time
+   - Advanced: method **POST**, body `{"ref":"main"}`, headers
+     `Authorization: Bearer YOUR-TOKEN`, `Accept: application/vnd.github+json`,
+     `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`
+   - Notifications: on failure
+3. *Test run*: GitHub should answer `204` and the scout starts (and emails you).
+4. In `scout.yml`, uncomment `schedule:` and only the backup `- cron:` lines (not the first one), so GitHub steps in
+   if cron-job.org ever misses a run.
 
 ## Notes
 
