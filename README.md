@@ -68,8 +68,9 @@ Adjust the Adzuna countries and search words, and add the career pages of compan
 **Actions → Job Scout → Run workflow** (tick *Dry run* for a test; results are a download on the run page).
 Tick **Forget already-sent jobs** to get earlier jobs emailed again (e.g. after improving your CV).
 Set **Max tailored CVs** to limit how many CVs one run makes.
-After that it runs automatically every Tuesday, Friday and Saturday. Change `cron` in `.github/workflows/scout.yml`
-for daily (`"43 5 * * *"`) or weekly (`"43 5 * * 1"`).
+It doesn't run automatically until you set a schedule: in `.github/workflows/scout.yml`, remove the `#` in front of
+`schedule:` and `- cron:` and set your time, e.g. daily (`"43 5 * * *"`) or weekly on Mondays (`"43 5 * * 1"`).
+Times are in UTC (Zurich is UTC+1 in winter, UTC+2 in summer).
 
 ## Notes
 

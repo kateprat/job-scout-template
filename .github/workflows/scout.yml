@@ -1,8 +1,10 @@
 name: Job Scout
 
 on:
-  schedule:
-    - cron: "43 5 * * 2,5,6" # Tue, Fri, Sat, 06:43 Zurich (winter) / 07:43 (summer)
+  # Automatic runs are off until you set your schedule: remove the # from the next two lines
+  # and pick a time (UTC). Example: Tue, Fri, Sat at 06:43 Zurich (winter) / 07:43 (summer).
+  # schedule:
+  #   - cron: "43 5 * * 2,5,6"
   workflow_dispatch:          # "Run workflow" button in the Actions tab
     inputs:
       dry_run:
