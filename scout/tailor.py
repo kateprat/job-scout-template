@@ -74,20 +74,33 @@ def tailor(job, result: dict, cv: dict, profile: dict, drop_optional: int = 0) -
 
 
 def keyword_report(job, cv_texts: list[str], profile: dict) -> dict:
-    """Which of the posting's keywords your CV already covers, and which it doesn't (for your cover letter)."""
+    """Which of the posting's keywords your CV already covers, and which it doesn't (for your cover letter).
+    Each keyword is shown once, in the ad's own wording; British and American spellings count as the same."""
+    from .scoring import _within, ad_word, normalize_spelling
     vocab = list(profile["skill_terms"]) + list(profile.get("ats_terms", []))
-    job_l, cv_l = f" {job.title} {job.description} ".lower(), " ".join(cv_texts).lower()
+    job_l = normalize_spelling(f" {job.title} {job.description} ")
+    cv_l = normalize_spelling(" ".join(cv_texts))
 
     def has(text, term):
-        return re.search(r"(?<![a-z0-9])" + re.escape(term.lower()), text) is not None
+        return re.search(r"(?<![a-z0-9])" + re.escape(normalize_spelling(term)), text) is not None
 
-    in_ad = list(dict.fromkeys(t for t in vocab if has(job_l, t)))
-    return {"covered": [t for t in in_ad if has(cv_l, t)], "missing": [t for t in in_ad if not has(cv_l, t)]}
+    groups: dict[str, list[str]] = {}
+    for t in vocab:
+        if has(job_l, t):
+            groups.setdefault(ad_word(t, job_l), []).append(t)
+    for w in list(groups):
+        outer = next((o for o in groups if _within(w, o)), None)
+        if outer:
+            groups[outer] += groups.pop(w)
+    covered = [w for w, ts in groups.items() if has(cv_l, w) or any(has(cv_l, t) for t in ts)]
+    return {"covered": covered, "missing": [w for w in groups if w not in covered]}
 
 
 def cv_text(cv: dict) -> str:
     return " ".join([cv.get("headline", "")] + list((cv.get("headlines") or {}).values())
                     + list(cv.get("summaries", {}).values())
+                    + [e.get("title", "") for e in cv["experience"]]
                     + [b["text"] for e in cv["experience"] for b in e["bullets"]]
                     + [i for s in cv["skills"] for i in s["items"] + (s.get("optional_items") or [])]
-                    + [f"{e['degree']} {e.get('note', '')}" for e in cv["education"]])
+                    + [f"{e['degree']} {e.get('note', '')}" for e in cv["education"]]
+                    + [str(x) for x in (cv.get("languages") or [])])

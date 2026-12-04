@@ -226,3 +226,17 @@ def test_hard_gaps():
     gap = sc.score(Job("t", "A", "Data Scientist", "Zürich", "u", GOOD + " MSc or PhD in hydrology."), "tech")
     assert gap["score"] <= plain["score"] - 20 and gap["chance"] != "high"
     assert "requires a hydrology degree" in gap["gaps"]
+
+
+def test_keyword_report_wording_spelling_and_languages():
+    cv = dict(CV, languages=["German – native", "English – native"])
+    cv["skills"] = CV["skills"] + [{"items": ["Data visualisation"]}]
+    prof = dict(PROFILE, skill_terms=dict(PROFILE["skill_terms"], visualiz=1, statistic=1),
+                ats_terms=list(PROFILE.get("ats_terms", [])) + ["statistics", "data visualization", "german"])
+    job = Job("t", "A", "Data Scientist", "Zürich", "u",
+              "We need statistics and data visualization skills. Fluent German required.")
+    rep = tailor.keyword_report(job, [tailor.cv_text(cv)], prof)
+    words = rep["covered"] + rep["missing"]
+    assert "visualiz" not in words and "statistic" not in words
+    assert words.count("data visualization") == 1 and "data visualization" in rep["covered"]
+    assert "german" in rep["covered"]

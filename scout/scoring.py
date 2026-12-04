@@ -40,8 +40,30 @@ LANG_REQ = re.compile(r"(fluent|fliessend|fließend|verhandlungssicher|excellent
                       r"portuguese|japanese|mandarin|chinese)", re.I)
 
 
+def normalize_spelling(text: str) -> str:
+    """British -> American spelling, so 'visualisation' matches 'visualiz' and 'modelling' matches 'modeling'."""
+    text = re.sub(r"(?<=[a-z])is(ation|ations|e|ed|es|ing)\b", r"iz\1", text.lower())
+    return re.sub(r"(?<=[a-z])ll(ing|ed)\b", r"l\1", text)
+
+
 def _term_re(term: str) -> re.Pattern:
-    return re.compile(r"(?<![a-z0-9])" + re.escape(term.lower()), re.I)
+    return re.compile(r"(?<![a-z0-9])" + re.escape(normalize_spelling(term)), re.I)
+
+
+def ad_word(term: str, text: str) -> str:
+    """The full word the ad uses for a term or stem ('visualiz' -> 'visualization')."""
+    m = re.search(r"(?<![a-z0-9])" + re.escape(normalize_spelling(term)) + r"[a-z0-9-]*", normalize_spelling(text))
+    return m.group(0) if m else term
+
+
+def _within(word: str, other: str) -> bool:
+    return word != other and re.search(r"(?<![a-z0-9])" + re.escape(word) + r"(?![a-z0-9])", other) is not None
+
+
+def display_terms(terms: list[str], text: str) -> list[str]:
+    """Show each matched skill once, as the ad writes it ('statistic' + 'statistics' -> 'statistics')."""
+    words = list(dict.fromkeys(ad_word(t, text) for t in terms))
+    return [w for w in words if not any(_within(w, o) for o in words)]
 
 
 class Scorer:
@@ -87,10 +109,10 @@ class Scorer:
         return tfidf
 
     def score(self, job, track: str) -> dict:
-        text = f"{job.title}. {job.description}"
+        text = normalize_spelling(f"{job.title}. {job.description}")
         hits = [(t, w) for t, w, rx in self.terms if rx.search(text)]
         skill_pts = 40 * min(1.0, sum(w for _, w in hits) / 14)
-        title_pts = 20 if any(rx.search(job.title) for rx in self.title_terms[track]) else 0
+        title_pts = 20 if any(rx.search(normalize_spelling(job.title)) for rx in self.title_terms[track]) else 0
         sim = self.sim(text) if len(job.description) > 200 else 0.4
         sim_pts = 25 * sim
 
@@ -134,7 +156,7 @@ class Scorer:
             elif wr and wr[1] < lo:
                 pen += 10; gaps.append(f"only {wr[1]}%")
         if PHD_REQ.search(job.description):
-            pen += 12; gaps.append("PhD required")
+            pen += 25; gaps.append("PhD required")
         yrs = [int(y) for y in YEARS_REQ.findall(job.description) if 0 < int(y) < 30]
         if yrs and max(yrs) >= self.years_soft:
             pen += 12 if max(yrs) >= self.years_hard else 6; gaps.append(f"asks {max(yrs)}+ years")
@@ -149,7 +171,7 @@ class Scorer:
         score = round(max(0, min(100, skill_pts + title_pts + sim_pts + loc_pts - pen)))
         major = any(g.startswith(("very senior", "PhD", "other language", "requires")) for g in gaps)
         chance = "high" if score >= 75 and not major else "medium" if score >= 60 else "low"
-        top = [t for t, _ in sorted(hits, key=lambda x: -x[1])][:8]
+        top = display_terms([t for t, _ in sorted(hits, key=lambda x: -x[1])], text)[:8]
         return {"score": score, "chance": chance, "track": track, "location_ok": loc_pts > 0,
                 "why": ", ".join(top) or "general fit", "gaps": "; ".join(gaps) or "none spotted",
                 "matched_terms": [t for t, _ in hits]}
