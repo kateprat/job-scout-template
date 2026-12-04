@@ -85,11 +85,19 @@ on time, in your own time zone:
 2. On cron-job.org, set your time zone in Settings, then *Create cronjob*:
    - URL: `https://api.github.com/repos/YOUR-USERNAME/YOUR-REPO/actions/workflows/scout.yml/dispatches`
    - Schedule: *Custom*, your weekdays and time
-   - Advanced: method **POST**, body `{"ref":"main"}`, headers
-     `Authorization: Bearer YOUR-TOKEN`, `Accept: application/vnd.github+json`,
-     `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`
-   - Notifications: on failure
-3. *Test run*: GitHub should answer `204` and the scout starts (and emails you).
+   - *Advanced* tab: request method **POST**, request body `{"ref":"main"}`, and these headers
+     (key without a colon, then value):
+
+     | Key | Value |
+     |---|---|
+     | `Authorization` | `Bearer YOUR-TOKEN` (the word Bearer, a space, the token) |
+     | `Accept` | `application/vnd.github+json` |
+     | `X-GitHub-Api-Version` | `2022-11-28` |
+     | `Content-Type` | `application/json` |
+   - *Notifications* tab: switch on "execution of the cronjob fails" (after 1 failure) and
+     "the cronjob will be disabled because of too many failures"
+3. Click *Test run* (bottom of the job editor, next to *Save*): cron-job.org should show `204`, and a new
+   run appears under *Actions* in GitHub (it does a full run and emails you).
 4. In `scout.yml`, uncomment `schedule:` and only the backup `- cron:` lines (not the first one), so GitHub steps in
    if cron-job.org ever misses a run.
 
