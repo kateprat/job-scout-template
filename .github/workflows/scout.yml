@@ -1,10 +1,14 @@
 name: Job Scout
 
 on:
-  # Automatic runs are off until you set your schedule: remove the # from the next two lines
-  # and pick a time (UTC). Example: Tue, Fri, Sat at 06:43 Zurich (winter) / 07:43 (summer).
+  # Automatic runs are off until you set your schedule: remove the # from the schedule lines
+  # and pick your times (UTC). GitHub sometimes skips or delays scheduled runs, so keep one or two
+  # later backup times: a backup only runs if no run succeeded in the last 20 hours.
+  # Example: Tue, Fri, Sat at 06:43 Zurich (winter) / 07:43 (summer), backups at 09:13 and 12:13.
   # schedule:
   #   - cron: "43 5 * * 2,5,6"
+  #   - cron: "13 8 * * 2,5,6"
+  #   - cron: "13 11 * * 2,5,6"
   workflow_dispatch:          # "Run workflow" button in the Actions tab
     inputs:
       dry_run:
@@ -27,7 +31,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:  # backup times only run if no run succeeded in the last 20 hours
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.guard.outputs.run }}
+    steps:
+      - id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          since=$(date -u -d '20 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh run list -R "$GITHUB_REPOSITORY" -w scout.yml -s success --created ">=$since" --json databaseId -q length)
+          if [ "$n" -gt 0 ]; then
+            echo "Already ran successfully since $since: skipping."; echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   scout:
+    needs: check
+    if: needs.check.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
